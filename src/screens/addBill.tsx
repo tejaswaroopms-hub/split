@@ -313,9 +313,9 @@ function Paid({ f, setF, sums, group }: { f: Form; setF: SetF; sums: Sums; group
       </div>
       {f.payers.length > 1 && (
         <div className="stack s2">
-          {sums.payers.map(p => <div key={p.id} className="row between"><span className="row s2 grow"><Face id={p.id} size="s" /><b className="bl cut">{n.name(p.id)}</b></span><MoneyInput label={`${n.name(p.id)} paid`} value={p.amount} pinned={f.paidFixed.includes(p.id)} wrong={sums.payLeft !== 0} onChange={v => setF(x => typePaid(x, sums.payers, p.id, v))} /></div>)}
+          {sums.payers.map(p => <div key={p.id} className="row between"><span className="row s2 grow"><Face id={p.id} size="s" /><b className="bl cut">{n.name(p.id)}</b></span><MoneyInput label={`${n.name(p.id)} paid`} value={p.amount} pinned={f.paidFixed.includes(p.id)} describedBy="paid-note" wrong={sums.payLeft !== 0} onChange={v => setF(x => typePaid(x, sums.payers, p.id, v))} /></div>)}
           <div className="row between" style={{ minHeight: 48 }}>
-            <span className={`mu num row s2 ${sums.payLeft === 0 ? 'tx-o' : 'tx-w'}`} role="status"><Icon n={sums.payLeft === 0 ? 'check-circle' : 'alert-circle'} s={18} />{sums.payLeft === 0 ? `Adds up to ${rupees(f.total)}` : sums.payLeft > 0 ? `${rupees(sums.payLeft)} still to assign` : `${rupees(sums.payLeft)} too much`}</span>
+            <span id="paid-note" className={`mu num row s2 ${sums.payLeft === 0 ? 'tx-o' : 'tx-w'}`} role="status"><Icon n={sums.payLeft === 0 ? 'check-circle' : 'alert-circle'} s={18} />{sums.payLeft === 0 ? `Adds up to ${rupees(f.total)}` : sums.payLeft > 0 ? `${rupees(sums.payLeft)} still to assign` : `${rupees(sums.payLeft)} too much`}</span>
             {f.paidFixed.length > 0 && <button type="button" className="lk" onClick={() => setF(x => setPayers(x, x.payers))}>Make equal</button>}
           </div>
         </div>
@@ -350,13 +350,13 @@ function Split({ f, setF, sums, was }: { f: Form; setF: SetF; sums: Sums; was?: 
             <div key={id} className="li" style={{ flexWrap: 'wrap', rowGap: 6 }}>
               <Face id={id} />
               <span className="tx"><b style={{ overflowWrap: 'anywhere' }}>{n.name(id)}</b>{before !== undefined && before !== sums.shares[id] && shares && <small className="num">Was {rupees(before)}</small>}{sums.rounded.includes(id) && <small>1 paisa more</small>}{!shares && <small>Does not share the cost</small>}</span>
-              {shares && <MoneyInput label={`Share for ${n.name(id)}`} value={sums.shares[id] ?? 0} disabled={!f.total} pinned={f.method === 'exact' && f.fixed.includes(id)} wrong={sums.shareLeft < 0} onChange={v => setF(x => typeShare(x, sums.shares, id, v))} />}
+              {shares && <MoneyInput label={`Share for ${n.name(id)}`} value={sums.shares[id] ?? 0} disabled={!f.total} pinned={f.method === 'exact' && f.fixed.includes(id)} describedBy={f.total ? 'shares-note' : undefined} wrong={sums.shareLeft < 0} onChange={v => setF(x => typeShare(x, sums.shares, id, v))} />}
               {ready && <span className="mu row between wrap" style={{ width: '100%', paddingLeft: 52, rowGap: 2 }}><span className="num">{paid(id) ? `Paid ${rupees(paid(id))}` : 'Did not pay'}</span><Result v={nets[id] ?? 0} you={id === n.me} /></span>}
             </div>
           );
         })}
       </div>
-      {f.total > 0 && <p className={`mu num row s2 ${sums.shareLeft === 0 ? 'tx-o' : 'tx-w'}`} role="status"><Icon n={sums.shareLeft === 0 ? 'check-circle' : 'alert-circle'} s={18} />{sums.shareLeft === 0 ? `Shares add up to ${rupees(f.total)}${sums.rounded.length ? '. The leftover paise are shown above' : ''}` : sums.shareLeft > 0 ? `${rupees(sums.shareLeft)} still to share out` : `${rupees(sums.shareLeft)} too much`}</p>}
+      {f.total > 0 && <p id="shares-note" className={`mu num row s2 ${sums.shareLeft === 0 ? 'tx-o' : 'tx-w'}`} role="status"><Icon n={sums.shareLeft === 0 ? 'check-circle' : 'alert-circle'} s={18} />{sums.shareLeft === 0 ? `Shares add up to ${rupees(f.total)}${sums.rounded.length ? '. The leftover paise are shown above' : ''}` : sums.shareLeft > 0 ? `${rupees(sums.shareLeft)} still to share out` : `${rupees(sums.shareLeft)} too much`}</p>}
     </section>
   );
 }

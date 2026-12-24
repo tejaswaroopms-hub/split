@@ -15,7 +15,8 @@ function useLeft(until: number) {
     const t = setInterval(() => { setNow(Date.now()); if (Date.now() >= until) clearInterval(t); }, 500);
     return () => clearInterval(t);
   }, [until]);
-  return Math.max(0, Math.ceil((until - now) / 1000));
+  // The clock may have moved since the last tick.
+  return Math.max(0, Math.ceil((until - Math.max(now, Date.now())) / 1000));
 }
 
 /**
@@ -30,12 +31,21 @@ export function PinPad({ title, note, until = 0, onPin, alone }: { title: string
   const alive = useRef(true);
   const still = useReducedMotion();
   const left = useLeft(until);
+  // Said once when the wait starts and once when it ends. The countdown itself would never stop talking.
+  const [spoken, setSpoken] = useState('');
+  const waits = left > 0;
+  const waited = useRef(false);
+  useEffect(() => {
+    if (waits) setSpoken(`Too many tries. Wait ${wait(left)}`);
+    else if (waited.current) setSpoken('You can try again');
+    waited.current = waits;
+  }, [waits]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const key = async (k: string) => {
     if (busy.current || left > 0 || k === '.') return;
     const next = k === 'back' ? pin.slice(0, -1) : (pin + k).slice(0, SIZE);
     setPinText(next);
-    if (k !== 'back') setError('');
+    if (k !== 'back') { setError(''); setSpoken(''); }
     if (next.length < SIZE) return;
     busy.current = true;
     // Long enough to see the last dot fill.
@@ -61,10 +71,10 @@ export function PinPad({ title, note, until = 0, onPin, alone }: { title: string
     return () => window.removeEventListener('keydown', f, true);
   }, [alone]);
   return (
-    <div className="stack s4" style={{ width: '100%', maxWidth: 320, margin: '0 auto' }}>
+    <div className="stack s4" role="group" aria-label={title} style={{ width: '100%', maxWidth: 320, margin: '0 auto' }}>
       <div className="ctr stack s2" role="status"><p className="bl">{title}</p>{note && !error && !left && <p className="mu">{note}</p>}
-        {error && !left && <p className="prob" style={{ justifyContent: 'center' }}><Icon n="alert-circle" />{error}</p>}</div>
-      {left > 0 && <p className="prob" role="timer" style={{ justifyContent: 'center' }}><Icon n="clock" />Too many tries. Wait {wait(left)}</p>}
+        {error && !left && <p className="prob" style={{ justifyContent: 'center' }}><Icon n="alert-circle" />{error}</p>}<span className="sr">{spoken}</span></div>
+      {left > 0 && <p className="prob" aria-hidden="true" style={{ justifyContent: 'center' }}><Icon n="clock" />Too many tries. Wait {wait(left)}</p>}
       <m.div key={wrong} className="row" style={{ justifyContent: 'center', gap: 16, height: 32 }} role="img" aria-label={`${pin.length} of ${SIZE} digits typed`} animate={{ x: wrong && !still ? [0, -10, 8, -4, 0] : 0 }} transition={{ duration: 0.3 }}>
         {Array.from({ length: SIZE }, (_, i) => <i key={i} style={{ width: 16, height: 16, borderRadius: 8, border: '2px solid var(--primary-d)', background: i < pin.length ? 'var(--primary-d)' : 'transparent' }} />)}
       </m.div>

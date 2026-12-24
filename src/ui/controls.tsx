@@ -71,11 +71,13 @@ export function Segmented<T extends string>({ value, options, onChange, id, labe
   );
 }
 
+/** Put this on the box with the content of the chosen tab. */
+export const panelOf = (id: string, tab: string) => ({ id: 'panel-' + id, role: 'tabpanel' as const, 'aria-labelledby': `tab-${id}-${tab}` });
 export function Tabs<T extends string>({ value, options, onChange, id, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; id: string; label?: string }) {
   return (
     <div className="tabs" role="tablist" aria-label={label ?? id} onKeyDown={arrows}>
       {options.map(([v, text], i) => (
-        <button key={v} type="button" role="tab" aria-selected={v === value} tabIndex={stop(v === value, !options.some(o => o[0] === value), i)} onClick={() => { haptic.pick(); onChange(v); }}>
+        <button key={v} type="button" role="tab" id={`tab-${id}-${v}`} aria-controls={v === value ? 'panel-' + id : undefined} aria-selected={v === value} tabIndex={stop(v === value, !options.some(o => o[0] === value), i)} onClick={() => { haptic.pick(); onChange(v); }}>
           {text}{v === value && <m.i layoutId={'tabs-' + id} transition={SPRING} />}
         </button>
       ))}
@@ -184,9 +186,9 @@ export function useKeys(onKey: (k: string) => void, onEnter?: () => void) {
   });
 }
 
-interface MoneyProps { label: string; value: number; percent?: boolean; onChange: (v: number) => void; big?: boolean; pinned?: boolean; wrong?: boolean; autoFocus?: boolean; disabled?: boolean }
+interface MoneyProps { label: string; value: number; percent?: boolean; onChange: (v: number) => void; big?: boolean; pinned?: boolean; wrong?: boolean; autoFocus?: boolean; disabled?: boolean; /** The id of the text that says what is wrong or what is left. */ describedBy?: string }
 /** Type an amount (or a percent) right where it is shown. `value` is paise, or hundredths of a percent. */
-export function MoneyInput({ label, value, percent, onChange, big, pinned, wrong, autoFocus, disabled }: MoneyProps) {
+export function MoneyInput({ label, value, percent, onChange, big, pinned, wrong, autoFocus, disabled, describedBy }: MoneyProps) {
   const [typing, setTyping] = useState<string | null>(null);
   const box = useRef<HTMLInputElement>(null);
   const just = useRef(false);
@@ -196,7 +198,7 @@ export function MoneyInput({ label, value, percent, onChange, big, pinned, wrong
   return (
     <label className={`mf num ${big ? 'big' : ''} ${pinned ? 'pin' : ''} ${wrong ? 'e' : ''} ${disabled ? 'd' : ''} ${!big && shown.length > 9 ? 'long' : ''}`}>
       {!percent && <span aria-hidden="true">₹</span>}
-      <input ref={box} inputMode="decimal" autoComplete="off" autoFocus={autoFocus} aria-label={label} aria-invalid={wrong || undefined} disabled={disabled} placeholder="0" value={typing ?? shown}
+      <input ref={box} inputMode="decimal" autoComplete="off" autoFocus={autoFocus} aria-label={label} aria-invalid={wrong || undefined} aria-describedby={describedBy} disabled={disabled} placeholder="0" value={typing ?? shown}
         onFocus={e => { const old = value ? fromPaise(value) : ''; just.current = true; setTyping(old); const el = e.target; /* A tap puts the cursor in the text just after this. Select again, unless typing has started. */ setTimeout(() => { if (el.value === old) el.select(); }, 0); }}
         onBlur={() => setTyping(null)}
         onChange={e => {

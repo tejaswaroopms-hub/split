@@ -187,7 +187,7 @@ export function GuestLink({ id, link, can, make, error }: { id: string; link?: B
       <span className="tx" style={{ minWidth: 120 }}><b className="cut">{n.name(id)}</b><small>{!link ? 'Not on Split' : live ? `Link works until ${niceDate(new Date(link.expiresAt).toLocaleDateString('en-CA'))}` : 'Send a new link'}</small>{state && <span>{state}</span>}</span>
       {can && <span className="row s2" style={{ marginLeft: 'auto' }}>
         {live && <Btn size="sm" kind="" label={`Cancel the link for ${n.name(id)}`} onClick={() => setSure(true)}>Cancel</Btn>}
-        <Btn size="sm" kind="b3" icon="share" busy={busy} label={`Send link to ${n.name(id)}`} onClick={() => void send()}>{live ? 'New link' : 'Send link'}</Btn>
+        <Btn size="sm" kind="b3" icon="share" busy={busy} label={live ? `New link for ${n.name(id)}` : `Send link to ${n.name(id)}`} onClick={() => void send()}>{live ? 'New link' : 'Send link'}</Btn>
       </span>}
       {error && <Problem error={error} />}
       <ShareSheet message={message} onClose={() => setMessage(null)} />

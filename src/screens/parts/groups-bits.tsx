@@ -117,7 +117,7 @@ export function BillRow({ b, place }: { b: ListedBill; place?: string }) {
         <small className="num">{share === undefined ? 'You are not sharing this' : `Your share ${rupees(share)}`}</small>
         {chip && <span>{chip}</span>}
       </span>
-      <span className="rr"><b className="num" style={b.status === 'deleted' ? { textDecoration: 'line-through' } : undefined}>{rupees(b.total)}</b></span>
+      <span className="rr"><b className="num" style={b.status === 'deleted' ? { textDecoration: 'line-through' } : undefined}><span className="sr">Total </span>{rupees(b.total)}</b></span>
     </button>
   );
 }

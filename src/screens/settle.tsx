@@ -126,8 +126,8 @@ function Form({ snap, fix: fixing, receipt, waiting, person, scope }: FormProps)
             </section>
             <section className="stack s2">
               <div className="row between" style={{ minHeight: 48 }}><h2 className="t4">Amount</h2>{plan.due > 0 && amount !== plan.due && <button type="button" className="lk num" onClick={() => { setAmount(plan.due); setTyped(null); }}>Max {rupees(plan.due)}</button>}</div>
-              <MoneyInput big label="Amount in rupees" value={amount} wrong={amount > plan.due} disabled={!plan.due} onChange={v => { setAmount(v); setTyped(null); }} />
-              <p className={`mu num ${amount > plan.due && plan.due ? 'tx-w' : ''}`} role="status">{plan.due && amount > plan.due ? plan.problem : amount === plan.due && amount ? 'This settles it in full' : amount ? `Part payment. ${rupees(plan.due - amount)} is left` : ''}</p>
+              <MoneyInput big label="Amount in rupees" value={amount} wrong={amount > plan.due} describedBy="amount-note" disabled={!plan.due} onChange={v => { setAmount(v); setTyped(null); }} />
+              <p id="amount-note" className={`mu num ${amount > plan.due && plan.due ? 'tx-w' : ''}`} role="status">{plan.due && amount > plan.due ? plan.problem : amount === plan.due && amount ? 'This settles it in full' : amount ? `Part payment. ${rupees(plan.due - amount)} is left` : ''}</p>
             </section>
             {plan.parts.length + plan.free.length > 0 && (
               <section className="box" aria-labelledby="left">
@@ -136,10 +136,10 @@ function Form({ snap, fix: fixing, receipt, waiting, person, scope }: FormProps)
                   const v = plan.parts.find(a => a.scope === s)?.amount ?? 0;
                   return (
                     <div key={s} className="row between"><span className="grow"><b className="bm" style={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere' }}>{place(s)}</b><span className="mu num" style={{ display: 'block' }}>Now: {words(plan.owes[s])}</span><span className="mu num" style={{ display: 'block' }}>After: {words(plan.owes[s] - v)}</span></span>
-                      {plan.free.includes(s) ? <MoneyInput label={`Part for ${place(s)}`} value={v} wrong={v > plan.owes[s] || plan.left !== 0} onChange={x => setTyped({ ...Object.fromEntries(plan.free.map(y => [y, plan.parts.find(a => a.scope === y)?.amount ?? 0])), [s]: x })} /> : <b className="bm num">{v < 0 ? 'Cleared' : rupees(v)}</b>}</div>
+                      {plan.free.includes(s) ? <MoneyInput label={`Part for ${place(s)}`} value={v} describedBy="parts-note" wrong={v > plan.owes[s] || plan.left !== 0} onChange={x => setTyped({ ...Object.fromEntries(plan.free.map(y => [y, plan.parts.find(a => a.scope === y)?.amount ?? 0])), [s]: x })} /> : <b className="bm num">{v < 0 ? 'Cleared' : rupees(v)}</b>}</div>
                   );
                 })}
-                {plan.free.length > 0 && typed && <div className="row between" style={{ minHeight: 48 }}><span className={`mu num ${plan.left ? 'tx-w' : 'tx-o'}`} role="status">{plan.left > 0 ? `${rupees(plan.left)} still to place` : plan.left < 0 ? `${rupees(plan.left)} too much` : 'Adds up'}</span><button type="button" className="lk" onClick={() => setTyped(null)}>Do it for me</button></div>}
+                {plan.free.length > 0 && typed && <div className="row between" style={{ minHeight: 48 }}><span id="parts-note" className={`mu num ${plan.left ? 'tx-w' : 'tx-o'}`} role="status">{plan.left > 0 ? `${rupees(plan.left)} still to place` : plan.left < 0 ? `${rupees(plan.left)} too much` : 'Adds up'}</span><button type="button" className="lk" onClick={() => setTyped(null)}>Do it for me</button></div>}
                 {from === me && <p className="mu">Balances change only after {n.first(to)} confirms.</p>}
               </section>
             )}
@@ -220,8 +220,8 @@ function Between({ snap, from, to, scope }: { snap: Snapshot; from: string; to: 
             <Banner tone="info" icon="info" title="They are not on Split">You own the group, so you can write this down for them. It counts after {n.first(to)} confirms with a link.</Banner>
             <section className="stack s2">
               <h2 className="t4">Amount</h2>
-              <MoneyInput big label="Amount in rupees" value={amount} wrong={amount > due} onChange={setAmount} />
-              <p className="mu num" role="status">{amount === due ? 'This settles it in full' : `${n.first(from)} owes ${rupees(due)} here`}</p>
+              <MoneyInput big label="Amount in rupees" value={amount} wrong={amount > due} describedBy="amount-note" onChange={setAmount} />
+              <p id="amount-note" className="mu num" role="status">{amount === due ? 'This settles it in full' : `${n.first(from)} owes ${rupees(due)} here`}</p>
             </section>
             <section className="stack s4">
               <div className="stack s2"><h2 className="t4">How was it paid?</h2><Segmented id="pay" label="How was it paid?" value={method} options={[['upi', 'UPI'], ['cash', 'Cash']]} onChange={setMethod} /></div>

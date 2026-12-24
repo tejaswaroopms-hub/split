@@ -14,6 +14,7 @@ import { useSession, useSnapshot, useSync } from './data/hooks';
 import { openNewVersion, startWorker, useNewVersion } from './device/install';
 import { go, savePlace, takePlace, TABS, useRoute, type Route, type ScreenProps } from './nav';
 import { Btn, count, EASE, Empty, ErrorState, haptic, Icon, m, OfflineBar, Skeleton, SPRING, toast, Toasts, type IconName } from './ui/kit';
+import { keepFocus } from './ui/keepFocus';
 import { useLockOn } from './ui/lock';
 import { Splash } from './ui/splash';
 import { useTheme } from './ui/theme';
@@ -37,10 +38,10 @@ const SCREENS = {
   receipt: screen(() => import('./screens/receipt'), 'Scan bill'),
   settle: screen(() => import('./screens/settle'), 'Settle up'),
   payment: screen(() => import('./screens/payment'), 'Payment'),
-  contacts: screen(() => import('./screens/contacts'), 'Find friends'),
+  contacts: screen(() => import('./screens/contacts'), 'Friends and contacts'),
   security: screen(() => import('./screens/security'), 'Security'),
   alerts: screen(() => import('./screens/alertsSettings'), 'Alerts'),
-  access: screen(() => import('./screens/access'), 'Who can sign in'),
+  access: screen(() => import('./screens/access'), 'People allowed'),
   privacy: screen(() => import('./screens/privacy'), 'Privacy'),
   open: screen(() => import('./screens/open'), 'Shared bill'),
   invite: screen(() => import('./screens/invite'), 'Invite'),
@@ -51,7 +52,7 @@ const Kit = import.meta.env.DEV ? screen(() => import('./screens/kitPage'), 'Kit
 /** #/group/ID/edit, #/group/ID/simplify and #/bill/ID/edit are screens of their own. */
 function find({ parts: [name = '', , part] }: Route) {
   if (part === 'edit' && name === 'group') return SCREENS['new-group'];
-  if (part === 'edit' && name === 'bill') return SCREENS.add;
+  if (part === 'edit' && name === 'bill') return { ...SCREENS.add, title: 'Edit bill' };
   if (part === 'simplify' && name === 'group') return SCREENS.simplify;
   if (name === 'kit') return Kit;
   return Object.hasOwn(SCREENS, name) ? SCREENS[name as keyof typeof SCREENS] : undefined;
@@ -67,6 +68,8 @@ const LockGate = lazy(() => import('./screens/security').then(s => ({ default: s
 function report(where: string) {
   void fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'crash', data: { where } }), keepalive: true }).catch(() => {});
 }
+keepFocus();
+
 // Mistakes in buttons and in work that goes on behind the screen. A few are enough to find the cause.
 let told = 0;
 const outside = (e: unknown) => {

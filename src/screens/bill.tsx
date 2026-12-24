@@ -8,7 +8,7 @@ import { useBlobUrl, useOutbox, useQuery, useReceipt, useSave, useSync } from '.
 import { asBill, type OutboxItem } from '../data/outbox';
 import { back, go, type ScreenProps } from '../nav';
 import { category } from '../ui/categories';
-import { ActionRow, Banner, Bar, BillChip, Btn, Chip, Dialog, Empty, ErrorState, explain, haptic, Head, Icon, IconBtn, m, Problem, ReceiptRow, Rise, Sheet, Skeleton, StatusChip, Tabs, TextArea, toast } from '../ui/kit';
+import { ActionRow, Banner, Bar, BillChip, Btn, Chip, Dialog, Empty, ErrorState, explain, haptic, Head, Icon, IconBtn, m, panelOf, Problem, ReceiptRow, Rise, Sheet, Skeleton, StatusChip, Tabs, TextArea, toast } from '../ui/kit';
 import { changesOf, Face, Facts, GuestLink, listed, Result, Steps, useLoudSave, useNames, type Names, type Step } from './parts/bills-bits';
 
 const Mid = ({ children }: { children: ReactNode }) => <div className="pad" style={{ margin: 'auto 0' }}>{children}</div>;
@@ -119,7 +119,7 @@ function Saved({ d, tab: first }: { d: BillDetail; tab: string | null }) {
         {open.map(x => <Open key={x.id} d={d} item={x} keeper={keeper} onTalk={talk} />)}
         <div className="stack s4">
           <Tabs id="bill" label="Parts of this bill" value={tab} onChange={setTab} options={[['people', 'People'], ['talk', d.comments.length ? `Comments (${d.comments.length})` : 'Comments'], ['history', 'History']]} />
-          <m.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
+          <m.div key={tab} {...panelOf('bill', tab)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
             {tab === 'people' && (
               <div className="stack s6">
                 <People b={b} answers={!gone} />

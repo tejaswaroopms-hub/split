@@ -70,11 +70,11 @@ test('wrong tries wait longer, also after a reload, and forgetting the PIN signs
   await expect(page.locator('.toast')).toBeHidden();
   for (let i = 0; i < 4; i++) {
     await type(page, '9999');
-    await expect(i < 3 ? page.getByText(/^Wrong PIN/) : page.getByText('Too many tries')).toBeVisible();
+    await expect(i < 3 ? page.getByText(/^Wrong PIN/) : page.locator('.prob', { hasText: 'Too many tries' })).toBeVisible();
     await page.waitForTimeout(300);
   }
   await page.reload();
-  await expect(page.getByText('Too many tries')).toBeVisible();
+  await expect(page.locator('.prob', { hasText: 'Too many tries' })).toBeVisible();
   await page.keyboard.type('4071');
   await expect(locked(page)).toBeVisible();
   await page.getByRole('button', { name: 'Forgot PIN' }).click();

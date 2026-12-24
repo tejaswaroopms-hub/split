@@ -27,6 +27,17 @@ export default function Start() {
   const [, part, step] = last.current[0] === 'start' ? last.current : [];
   // Load Google's part early, so its window opens straight after the tap.
   useEffect(() => { void prepareGoogle().catch(() => {}); }, []);
+  const at = state === 'setup' ? part === 'upi' ? 'Get paid with UPI' : part === 'friends' ? 'Add friends' : 'Your name' : state === 'waiting' ? 'Waiting for approval' : state === 'closed' ? 'Not open yet' : part === 'tour' ? 'What Split does' : part === 'sign' ? 'Sign in' : 'Welcome';
+  const reading = parts[0] === 'privacy';
+  const shown = useRef('');
+  // A new part is a new page: it has its own title, and screen readers and keyboards start at its top.
+  useEffect(() => {
+    if (reading) return;
+    document.title = `${at} · Split`;
+    const main = document.querySelector<HTMLElement>('main:not([inert])');
+    if (shown.current && main) { main.tabIndex = -1; main.focus({ preventScroll: true }); }
+    shown.current = at;
+  }, [at, reading]);
   if (state === 'setup') return <Setup at={part === 'upi' ? 1 : part === 'friends' ? 2 : 0} />;
   if (state === 'waiting' || state === 'closed') return <NotYet closed={state === 'closed'} message={message} />;
   if (part === 'tour') return <Tour at={Math.min(Math.max(Number(step) || 0, 0), SLIDES.length - 1)} />;

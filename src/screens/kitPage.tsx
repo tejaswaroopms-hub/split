@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { BillInput } from '../../shared/api';
 import { billFields } from '../ui/billFields';
 import { categories, GROUP_TYPES } from '../ui/categories';
-import { ActionRow, Amount, Avatar, Avatars, Balance, Banner, Bar, BillChip, Btn, CheckRow, Chip, ConflictSheet, D3Banner, d3For, DateSheet, Dialog, Done, Empty, ErrorState, FilterChip, Head, IconBtn, Keypad, MoneyInput, OfflineBar, Problem, Radios, ReceiptRow, Search, Segmented, Sheet, Skeleton, StatusChip, Stepper, SwipeConfirm, SwipeRow, Switch, Tabs, TextArea, TextField, Tiles, toast } from '../ui/kit';
+import { ActionRow, Amount, Avatar, Avatars, Balance, Banner, Bar, BillChip, Btn, CheckRow, Chip, ConflictSheet, D3Banner, d3For, DateSheet, Dialog, Done, Empty, ErrorState, FilterChip, Head, IconBtn, Keypad, MoneyInput, OfflineBar, panelOf, Problem, Radios, ReceiptRow, Search, Segmented, Sheet, Skeleton, StatusChip, Stepper, SwipeConfirm, SwipeRow, Switch, Tabs, TextArea, TextField, Tiles, toast } from '../ui/kit';
 
 const P = [{ name: 'Asha Shah', color: 0 }, { name: 'Rohan Mehta', color: 1 }, { name: 'Karan Patel', color: 2 }, { name: 'Meera Iyer', color: 3 }, { name: 'Deleted user', color: 0, kind: 'deleted' as const }];
 const bill: BillInput = { title: 'Dinner at Toit', total: 200000, date: '2026-12-20', category: 'food', groupId: null, payers: [{ id: 'a', amount: 200000 }], participants: ['a', 'b'], method: 'equal', input: {}, shares: { a: 100000, b: 100000 } };
@@ -30,6 +30,7 @@ export default function KitPage() {
       <OfflineBar online={false} stale />
       <Bar title="Kit" right={<IconBtn n="bell" label="Alerts" badge={3} />} />
       <Tabs id="kit" label="Splits" value={tab} onChange={setTab} options={[['groups', 'Groups'], ['people', 'People']]} />
+      <p className="mu" {...panelOf('kit', tab)}>The content of the tab</p>
       <div className="pad stack s6" style={{ paddingBlock: 20 }}>
         <div className="hero"><span className="l">You are owed</span><Amount className="big" v={1248000} /><div className="pair"><Btn kind="bw" size="md">Settle up</Btn><Btn kind="bg" size="md">Remind</Btn></div><span><span className="gc">Goa Trip</span></span></div>
         <Head action="See all" onAction={() => {}}>Buttons</Head>

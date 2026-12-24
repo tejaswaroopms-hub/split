@@ -7,7 +7,7 @@ import { block, renamePerson, report } from '../data/actions';
 import { useBillsWithWaiting, usePages, useSave, useSnapshot } from '../data/hooks';
 import { go, type ScreenProps } from '../nav';
 import { groupType } from '../ui/categories';
-import { ActionRow, Avatar, Balance, Banner, Bar, Btn, Dialog, Empty, haptic, Head, Icon, IconBtn, Problem, Rise, Sheet, Skeleton, Tabs, TextArea, TextField, toast } from '../ui/kit';
+import { ActionRow, Avatar, Balance, Banner, Bar, Btn, Dialog, Empty, haptic, Head, Icon, IconBtn, panelOf, Problem, Rise, Sheet, Skeleton, Tabs, TextArea, TextField, toast } from '../ui/kit';
 import { Big, BillRow, bookOf, InviteSheet, keepTab, Missing, MonthList, PaymentRow, useStep } from './parts/groups-bits';
 
 export default function Person({ id, query }: ScreenProps) {
@@ -74,7 +74,7 @@ function PersonOf({ s, p, start }: { s: Snapshot; p: PersonT; start: string | nu
 
         <div className="stack s4">
           <Tabs id="person" label="Together" value={tab} onChange={t => { setTab(t); keepTab(`/person/${p.id}${t === 'bills' ? '' : '?tab=payments'}`); }} options={[['bills', 'Bills together'], ['payments', 'Payments']]} />
-          <Rise key={tab}>{tab === 'bills' ? <Bills p={p} place={place} canAdd={active} /> : <Payments p={p} />}</Rise>
+          <div {...panelOf('person', tab)}><Rise key={tab}>{tab === 'bills' ? <Bills p={p} place={place} canAdd={active} /> : <Payments p={p} />}</Rise></div>
         </div>
       </div>
       <Menu p={p} open={open} setOpen={setOpen} />

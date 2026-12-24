@@ -118,6 +118,21 @@ export function LockGate({ children }: { children: ReactNode }) {
     out.forEach(o => { o.style.display = 'none'; });
     return () => out.forEach(o => { o.style.display = ''; });
   }, [free]);
+  // Back to where they were before the lock.
+  const place = useRef<HTMLElement>(null);
+  const was = useRef(free);
+  useEffect(() => {
+    const back = free && !was.current;
+    was.current = free;
+    if (back) {
+      const to = place.current?.isConnected ? place.current : document.querySelector<HTMLElement>('main:not([inert])');
+      to?.focus({ preventScroll: true });
+    }
+    if (!free) return;
+    const keep = (e: FocusEvent) => { place.current = e.target as HTMLElement; };
+    document.addEventListener('focusin', keep);
+    return () => document.removeEventListener('focusin', keep);
+  }, [free]);
   return (
     <>
       {locked && <LockScreen />}

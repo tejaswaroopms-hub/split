@@ -40,7 +40,7 @@ export function Illo({ n, float = false }: { n: IllName; float?: boolean }) {
   const still = useReducedMotion();
   return (
     <m.div style={{ width: '100%' }} initial={{ scale: 0.86, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={POP}>
-      <m.div animate={float && !still ? { y: [0, -6, 0] } : undefined} transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }} dangerouslySetInnerHTML={{ __html: html }} />
+      <m.div animate={float && !still ? { y: [0, -6, 0] } : undefined} transition={{ duration: 4, ease: 'easeInOut' }} dangerouslySetInnerHTML={{ __html: html }} />
     </m.div>
   );
 }

@@ -7,7 +7,7 @@ import { joinGroup, restoreGroup, unarchiveGroup } from '../data/actions';
 import { useBillsWithWaiting, usePages, useSave, useSnapshot } from '../data/hooks';
 import { go, type ScreenProps } from '../nav';
 import { category, groupType } from '../ui/categories';
-import { Avatar, Avatars, Banner, Bar, Btn, count, Empty, ErrorState, haptic, Head, Icon, IconBtn, Problem, Rise, Skeleton, Tabs, toast } from '../ui/kit';
+import { Avatar, Avatars, Banner, Bar, Btn, count, Empty, ErrorState, haptic, Head, Icon, IconBtn, panelOf, Problem, Rise, Skeleton, Tabs, toast } from '../ui/kit';
 import { Bars, Big, BillRow, bookOf, isHere, keepTab, Missing, MonthList, PaymentRow, typeName, useWho } from './parts/groups-bits';
 import { GroupMenu, Members, type MenuOpen } from './parts/groups-members';
 
@@ -64,7 +64,7 @@ function GroupOf({ s, g, start }: { s: Snapshot; g: GroupT; start: string | null
 
         <div className="stack s4">
           <Tabs id="group" label="Group" value={tab} onChange={pick} options={TABS} />
-          <Rise key={tab}>{tab === 'bills' ? <Bills g={g} quiet={closed || invited} /> : tab === 'members' ? <Members s={s} g={g} owner={owner} /> : tab === 'spending' ? <Spending g={g} quiet={closed || invited} /> : <Payments g={g} quiet={closed || invited} />}</Rise>
+          <div {...panelOf('group', tab)}><Rise key={tab}>{tab === 'bills' ? <Bills g={g} quiet={closed || invited} /> : tab === 'members' ? <Members s={s} g={g} owner={owner} /> : tab === 'spending' ? <Spending g={g} quiet={closed || invited} /> : <Payments g={g} quiet={closed || invited} />}</Rise></div>
         </div>
       </div>
       <GroupMenu s={s} g={g} owner={owner} open={open} setOpen={setOpen} onMembers={() => { setOpen(''); pick('members'); }} />

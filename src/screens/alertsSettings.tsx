@@ -125,7 +125,7 @@ function Muted() {
   };
   const fits = (name: string) => name.toLowerCase().includes(word.trim().toLowerCase());
   const now = [...groups.filter(g => muted(g.id)).map(g => ({ kind: 'group' as const, id: g.id, name: g.name })), ...people.filter(p => muted(p.id)).map(p => ({ ...p, kind: 'person' as const }))];
-  const row = (kind: Mute['kind'], x: { id: string; name: string }, lead: React.ReactNode) => <CheckRow key={x.id} lead={lead} label={x.name} on={muted(x.id)} disabled={save.busy} onChange={on => void set(kind, x.id, on)} />;
+  const row = (kind: Mute['kind'], x: { id: string; name: string }, lead: React.ReactNode) => <CheckRow key={x.id} lead={lead} label={x.name} on={muted(x.id)} onChange={on => { /* One at a time. Not switched off meanwhile, or the place on the page is lost. */ if (!save.busy) void set(kind, x.id, on); }} />;
   const tile = <span className="lead"><Icon n="users" /></span>;
   return (
     <>

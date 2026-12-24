@@ -170,7 +170,7 @@ function Paid({ v, save, say, onDone }: Pick<Part, 'v' | 'save' | 'say'> & { onD
   return (
     <form className="stack s4" noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
       {owe.length > 1 ? <div className="stack s2"><span className="lb" style={{ margin: 0 }}>Who did you pay?</span><Segmented id="to" label="Who did you pay" value={to} onChange={t => { setTo(t); setAmount(owe.find(o => o.to === t)!.amount); }} options={owe.map(o => [o.to, name(o.to)])} /></div> : <p className="lede">You paid {name(to)}.</p>}
-      <div className="stack s2"><span className="lb" style={{ margin: 0 }}>How much?</span><MoneyInput big label="Amount you paid" value={amount} onChange={setAmount} wrong={!!bad} />{bad && <Problem error={bad} />}</div>
+      <div className="stack s2"><span className="lb" style={{ margin: 0 }}>How much?</span><MoneyInput big label="Amount you paid" value={amount} onChange={setAmount} wrong={!!bad} describedBy="paid-note" /><div id="paid-note">{bad && <Problem error={bad} />}</div></div>
       <div className="stack s2"><span className="lb" style={{ margin: 0 }}>How?</span><Segmented id="how" label="How did you pay" value={how} onChange={setHow} options={[['upi', 'UPI'], ['cash', 'Cash']]} /></div>
       <p className="mu">This records a payment you made elsewhere. It stays pending until {name(to)} confirms it.</p>
       <Problem error={save.error} />
