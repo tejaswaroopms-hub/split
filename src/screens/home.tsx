@@ -39,7 +39,7 @@ function HomeOf({ s }: { s: Snapshot }) {
       <div className="row">
         <button type="button" aria-label="Your profile" style={{ width: 48, height: 48, display: 'grid', placeItems: 'center', flex: 'none' }} onClick={() => go('/profile')}><Avatar who={{ ...s.me, kind: 'user' }} /></button>
         <div className="grow"><span className="mu" style={{ display: 'block' }}>{hello()}</span><h1 className="t4 cut">{s.me.name}</h1></div>
-        <IconBtn n="bell" label="Activity" badge={s.unread} onClick={() => go('/activity')} />
+        <IconBtn n="bell" label="Activity" badge={s.actions.length} onClick={() => go('/activity')} />
       </div>
 
       <Rise className="hero">
@@ -73,7 +73,7 @@ function HomeOf({ s }: { s: Snapshot }) {
             {groups.slice(0, 8).map(({ g, v }) => {
               const here = g.members.filter(isHere);
               return (
-                <m.button key={g.id} type="button" className="card gcard" whileTap={{ scale: 0.97 }} onClick={() => go('/group/' + g.id)}>
+                <m.button key={g.id} type="button" className="card gcard" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} whileTap={{ scale: 0.97 }} onClick={() => go('/group/' + g.id)}>
                   <span className="row between"><span className="lead"><Icon n={groupType(g.type).icon} /></span><Avatars people={here.filter(x => x.id !== me).map(x => s.people.find(p => p.id === x.id) ?? { name: '?', color: 3 })} max={2} /></span>
                   <span><b className="t4 cut" style={{ display: 'block' }}>{g.name}</b><span className="mu cut" style={{ display: 'block' }}>{typeName(g.type)} · {count(here.length, 'member')}</span></span>
                   <span style={{ justifySelf: 'start' }}>{v || g.billCount ? <Balance v={v} them="you are owed" /> : <span className="mu">No bills yet</span>}</span>
@@ -107,7 +107,7 @@ function Apart({ s }: { s: Snapshot }) {
   const tile = (tone: string, icon: IconName, title: string, lines: string[]) => lines.length > 0 && (
     <button type="button" className={`tile ${tone}`} style={{ flex: '1 1 160px', width: 'auto', textAlign: 'left' }} onClick={() => go('/activity')}><Icon n={icon} /><span className="grow"><b>{title}</b>{lines.map(l => <small key={l} className="num" style={{ display: 'block' }}>{l}</small>)}</span></button>
   );
-  const pending = tile('pend', 'clock', 'Pending', [coming && `${rupees(coming)} paid to you`, going && `${rupees(going)} paid by you`].filter(x => x !== 0) as string[]);
+  const pending = tile('pend', 'clock', 'Pending', [coming && `${rupees(coming)} coming to you`, going && `${rupees(going)} from you`].filter(x => x !== 0) as string[]);
   const disputed = tile('disp', 'alert-circle', 'Disputed', [owed && `${rupees(owed)} owed to you`, owe && `${rupees(owe)} you owe`].filter(x => x !== 0) as string[]);
   if (!pending && !disputed) return null;
   return <Rise i={1} className="stack s2"><div className="row s2 wrap" style={{ alignItems: 'stretch' }}>{pending}{disputed}</div><p className="mu">Not in your balance until they are sorted out.</p></Rise>;

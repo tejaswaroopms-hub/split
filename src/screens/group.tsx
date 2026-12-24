@@ -29,7 +29,7 @@ function GroupOf({ s, g, start }: { s: Snapshot; g: GroupT; start: string | null
   const pick = (t: Tab) => { setTab(t); keepTab(`/group/${g.id}${t === 'bills' ? '' : '?tab=' + t}`); };
   const { mine, others } = useMemo(() => {
     const book = bookOf(s);
-    return { mine: scopeNets(book, g.id)[s.me.personId] ?? 0, others: Object.entries(balancesWith(book, s.me.personId, g.id)).filter(([, v]) => v !== 0) };
+    return { mine: scopeNets(book, g.id)[s.me.personId] ?? 0, others: Object.entries(balancesWith(book, s.me.personId, g.id)).filter(([, v]) => v !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])) };
   }, [s, g.id]);
   const here = g.members.filter(isHere);
   const owner = g.ownerId === me;
@@ -44,10 +44,10 @@ function GroupOf({ s, g, start }: { s: Snapshot; g: GroupT; start: string | null
         {invited && !g.deleted && <Join g={g} by={name(g.ownerId)} onNo={() => setOpen('leave')} />}
         {closed && <Back g={g} owner={owner} />}
         <Rise className="hero orb">
-          <div className="row"><span className="lead"><Icon n={groupType(g.type).icon} /></span><span className="grow"><b className="t4 cut" style={{ display: 'block' }}>{typeName(g.type)}</b><span className="l num">{count(here.length, 'member')}, {rupees(g.spent)} spent</span></span><Avatars people={here.filter(m => m.id !== me).map(m => face(m.id))} max={2} /></div>
+          <div className="row"><span className="lead"><Icon n={groupType(g.type).icon} /></span><span className="grow"><b className="t4 cut" style={{ display: 'block' }}>{typeName(g.type)}</b><span className="l num" style={{ display: 'block' }}>{count(here.length, 'member')}</span><span className="l num" style={{ display: 'block' }}>{rupees(g.spent)} spent</span></span><Avatars people={here.filter(m => m.id !== me).map(m => face(m.id))} max={2} /></div>
           {g.about && <p className="bm" style={{ overflowWrap: 'anywhere' }}>{g.about}</p>}
           <div><div className="l">{words}</div><Big v={mine} /></div>
-          {!closed && <div className="pair"><Btn kind="bw" size="md" icon="plus" wide onClick={() => go('/add?group=' + g.id)}>Add bill</Btn><Btn kind="bg" size="md" icon="split" wide onClick={() => go(`/group/${g.id}/simplify`)}>Simplify</Btn></div>}
+          {!closed && !invited && <div className="pair"><Btn kind="bw" size="md" icon="plus" wide onClick={() => go('/add?group=' + g.id)}>Add bill</Btn><Btn kind="bg" size="md" icon="split" wide onClick={() => go(`/group/${g.id}/simplify`)}>Simplify</Btn></div>}
         </Rise>
 
         {others.length > 0 && (
@@ -64,7 +64,7 @@ function GroupOf({ s, g, start }: { s: Snapshot; g: GroupT; start: string | null
 
         <div className="stack s4">
           <Tabs id="group" label="Group" value={tab} onChange={pick} options={TABS} />
-          <Rise key={tab}>{tab === 'bills' ? <Bills g={g} closed={closed} /> : tab === 'members' ? <Members s={s} g={g} owner={owner} /> : tab === 'spending' ? <Spending g={g} /> : <Payments g={g} />}</Rise>
+          <Rise key={tab}>{tab === 'bills' ? <Bills g={g} quiet={closed || invited} /> : tab === 'members' ? <Members s={s} g={g} owner={owner} /> : tab === 'spending' ? <Spending g={g} /> : <Payments g={g} />}</Rise>
         </div>
       </div>
       <GroupMenu s={s} g={g} owner={owner} open={open} setOpen={setOpen} onMembers={() => { setOpen(''); pick('members'); }} />
@@ -102,11 +102,11 @@ function Back({ g, owner }: { g: GroupT; owner: boolean }) {
 /* ---------- tabs ---------- */
 
 const billsPath = (g: GroupT) => `/bills?scope=${g.id}`;
-function Bills({ g, closed }: { g: GroupT; closed: boolean }) {
+function Bills({ g, quiet }: { g: GroupT; /** Archived, deleted or not joined yet: nothing to add here. */ quiet: boolean }) {
   const q = usePages<Bill>(billsPath(g));
   const items = useBillsWithWaiting(q.items, { groupId: g.id });
   return <MonthList q={q} items={items} older="Show older bills" row={b => <BillRow b={b} />}
-    empty={<Empty art="bill" title="No bills yet" text={closed ? 'Nothing was added to this group.' : 'Add the first one, or start from a UPI receipt.'} action={!closed && <Btn kind="b3" size="md" icon="scan" onClick={() => go('/receipt?group=' + g.id)}>Start from a receipt</Btn>} />} />;
+    empty={<Empty art="bill" title="No bills yet" text={quiet ? 'Nothing has been added to this group.' : 'Add the first one, or start from a UPI receipt.'} action={!quiet && <Btn kind="b3" size="md" icon="scan" onClick={() => go('/receipt?group=' + g.id)}>Start from a receipt</Btn>} />} />;
 }
 
 function Payments({ g }: { g: GroupT }) {

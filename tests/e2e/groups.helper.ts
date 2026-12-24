@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import type { BillInput, Snapshot } from '../../shared/api';
 import { today } from '../../shared/money/format';
 import { splitEqually } from '../../shared/money/split';
@@ -23,6 +23,17 @@ async function open(browser: Browser, email: string, name: string, more: object 
   return { context, ask, call, signIn };
 }
 
+const made: { email: string; context: BrowserContext }[] = [];
+/** Split has room for 100 people. Call after each test, so its people do not fill the shared app. */
+export async function leaveNoOne(browser: Browser) {
+  const mine = made.splice(0);
+  if (!mine.length) return;
+  const owner = await open(browser, 'owner@example.com', 'Owner');
+  await owner.signIn();
+  for (const { email, context } of mine) { await context.close(); await owner.call('POST', '/access', { email, status: 'refused' }); }
+  await owner.context.close();
+}
+
 /** Someone who has finished the first steps and is signed in, with a page that is still empty. */
 export async function user(browser: Browser, name: string, more: object = {}): Promise<User> {
   const email = `groups-${newId().slice(0, 13)}@example.com`;
@@ -31,6 +42,7 @@ export async function user(browser: Browser, name: string, more: object = {}): P
   await owner.call('POST', '/access', { email, status: 'allowed' });
   await owner.context.close();
   const { context, ask, call, signIn } = await open(browser, email, name, more);
+  made.push({ email, context });
   await signIn();
   const { me } = await call<{ me: { personId: string } }>('PATCH', '/me', { name, setupDone: true });
   return { id: me.personId, name, page: await context.newPage(), call, status: async (m, p, b) => (await ask(m, p, b)).status(), snap: () => call<Snapshot>('GET', '/snapshot') };

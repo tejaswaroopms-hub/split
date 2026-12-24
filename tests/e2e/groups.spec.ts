@@ -1,7 +1,10 @@
-import { expect, test } from '@playwright/test';
-import { bill, befriend, group, guest, user } from './groups.helper';
+import { expect, test, type Page } from '@playwright/test';
+import { befriend, bill, group, guest, leaveNoOne, user } from './groups.helper';
 
+test.afterEach(({ browser }) => leaveNoOne(browser));
 const FAST = { timeout: 5000 };
+/** The page on top. The one it replaces stays for a moment while it slides away. */
+const top = (p: Page) => p.locator('main:not([inert])');
 
 test('a group on two phones: made, joined, and always the same balances', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -48,15 +51,15 @@ test('a group on two phones: made, joined, and always the same balances', async 
   const all = [tej.id, asha.id, ravi];
   await bill(tej, 'Beach dinner', 300000, all, { groupId: g.id });
   await expect(a.getByText('In total, you owe')).toBeVisible(FAST);
-  await expect(a.locator('main:not([inert]) .hero .big')).toHaveText('₹1,000');
+  await expect(top(a).locator('.hero .big')).toHaveText('₹1,000');
   await expect(a.getByRole('button', { name: /Beach dinner.*Your share ₹1,000/ })).toBeVisible();
 
   // And the next one on her open group page.
   await a.locator('.gcard').click();
-  await expect(a.locator('main:not([inert]) .hero .big')).toHaveText('₹1,000');
+  await expect(top(a).locator('.hero .big')).toHaveText('₹1,000');
   await bill(tej, 'Boat ride', 60000, all, { groupId: g.id, category: 'travel' });
   await expect(a.getByRole('button', { name: /Boat ride/ })).toBeVisible(FAST);
-  await expect(a.locator('main:not([inert]) .hero .big')).toHaveText('₹1,200');
+  await expect(top(a).locator('.hero .big')).toHaveText('₹1,200');
 
   // Both phones say the same, on every page.
   await a.getByRole('tab', { name: 'Members' }).click();
@@ -69,13 +72,14 @@ test('a group on two phones: made, joined, and always the same balances', async 
     await expect(x.getByRole('listitem').filter({ hasText: 'Food' })).toContainText('83%');
   }
   await t.goto('/#/person/' + asha.id);
-  await expect(t.locator('main:not([inert]) .hero')).toContainText('Owes you₹1,200');
+  await expect(top(t).locator('.hero')).toContainText('Owes you₹1,200');
   await a.goto('/#/person/' + tej.id);
-  await expect(a.locator('main:not([inert]) .hero')).toContainText('You owe₹1,200');
+  await expect(top(a).locator('.hero')).toContainText('You owe₹1,200');
 
   // Asha cannot leave while she owes, and is told why before trying. The server agrees.
   await a.goto('/#/group/' + g.id);
-  await a.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(top(a).getByRole('heading', { level: 1, name: 'Goa trip' })).toBeVisible();
+  await top(a).getByRole('button', { name: 'More', exact: true }).click();
   await a.getByRole('button', { name: /Leave group/ }).click();
   const no = a.getByRole('dialog', { name: 'You cannot leave yet' });
   await expect(no).toContainText('You owe ₹1,200 in this group.');
@@ -89,7 +93,7 @@ test('the owner edits, archives, deletes and restores a group', async ({ browser
   const tej = await user(browser, 'Tej');
   const id = await group(tej, 'Flat 4B', [await guest(tej, 'Meera')], { type: 'home' });
   const { page } = tej;
-  const menu = async (item: RegExp) => { await page.getByRole('button', { name: 'More', exact: true }).click(); await page.getByRole('button', { name: item }).click(); };
+  const menu = async (item: RegExp) => { await top(page).getByRole('button', { name: 'More', exact: true }).click(); await page.getByRole('button', { name: item }).click(); };
   await page.goto('/#/group/' + id);
 
   // Someone else renames it while the form is open: both versions are shown.
@@ -131,26 +135,28 @@ test('a person: where the balance comes from, rename, invite, block', async ({ b
   const { page } = tej;
   await page.goto('/#/person/' + asha.id);
   // Opposite directions both stay visible, and the total is the difference.
-  await expect(page.locator('main:not([inert]) .hero')).toContainText('You owe₹100');
+  await expect(top(page).locator('.hero')).toContainText('You owe₹100');
   const from = page.locator('section').filter({ hasText: 'Where it comes from' });
   await expect(from).toContainText('Direct');
   await expect(from).toContainText('₹500you owe');
   await expect(from).toContainText('₹400owes you');
   await expect(page.getByRole('button', { name: /Movie tickets.*Asha paid.*Direct/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await top(page).getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: /^Block/ }).click();
   await expect(page.getByRole('dialog', { name: 'Block Asha?' })).toContainText('Old balances stay');
   await page.getByRole('dialog', { name: 'Block Asha?' }).getByRole('button', { name: 'Block' }).click();
   await expect(page.getByText('You blocked this person')).toBeVisible();
-  await expect(page.locator('main:not([inert]) .hero')).toContainText('You owe₹100');
+  await expect(top(page).locator('.hero')).toContainText('You owe₹100');
   await page.getByRole('button', { name: 'Unblock' }).click();
   await page.getByRole('dialog', { name: 'Unblock Asha?' }).getByRole('button', { name: 'Unblock' }).click();
   await expect(page.getByText('You blocked this person')).toBeHidden();
 
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   const ravi = await guest(tej, 'Ravi');
   await page.goto('/#/person/' + ravi);
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(top(page).getByRole('heading', { level: 1, name: 'Ravi' })).toBeVisible();
+  await top(page).getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: /^Rename/ }).click();
   await page.getByLabel('Name', { exact: true }).fill('Ravi Kumar');
   await page.getByRole('button', { name: 'Save name' }).click();
@@ -158,4 +164,78 @@ test('a person: where the balance comes from, rename, invite, block', async ({ b
   await page.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=.*invite/);
   await expect(page.getByRole('link', { name: 'Email' })).toHaveAttribute('href', /^mailto:/);
+});
+
+test('Simplify: only the owner applies it, nobody\'s total changes, and it can be undone', async ({ browser }) => {
+  const tej = await user(browser, 'Tej');
+  const asha = await user(browser, 'Asha');
+  await befriend(tej, asha);
+  const [meera, ravi] = [await guest(tej, 'Meera'), await guest(tej, 'Ravi')];
+  const all = [tej.id, asha.id, meera, ravi];
+  const g = await group(tej, 'Goa trip', all.slice(1));
+  await bill(tej, 'Dinner', 200000, all, { groupId: g });
+  await bill(tej, 'Cab', 80000, all, { groupId: g, payers: [{ id: meera, amount: 80000 }] });
+  await bill(asha, 'Tea', 40000, all, { groupId: g });
+  const path = `/#/group/${g}/simplify`;
+  const [t, a] = [tej.page, asha.page];
+  await t.goto(path);
+  const before = (await tej.snap()).groups[0].owes.length;
+  await expect(t.getByText(`instead of ${before}`)).toBeVisible();
+  const stands = () => t.locator('section').filter({ hasText: 'Where everyone stands' }).locator('.lst').innerText();
+  const were = await stands();
+  await expect(t.getByRole('button', { name: 'Settle with Asha' })).toBeVisible();
+
+  // Asha may look, but not choose.
+  await a.goto(path);
+  await expect(a.getByText('Only Tej can use this plan')).toBeVisible();
+  await expect(a.getByRole('button', { name: 'Use the simpler plan' })).toHaveCount(0);
+
+  // A bill arrives while the question is open, so the old plan is refused and the new one is shown.
+  await t.route('**/api/groups/*/simplify', r => (r.request().method() === 'POST' ? r.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'The balances changed' } } }) : r.fallback()));
+  await t.getByRole('button', { name: 'Use the simpler plan' }).click();
+  await t.getByRole('button', { name: 'Use it' }).click();
+  await expect(t.getByText('The balances just changed')).toBeVisible();
+  await t.unroute('**/api/groups/*/simplify');
+
+  await t.getByRole('button', { name: 'Use the simpler plan' }).click();
+  await t.getByRole('button', { name: 'Use it' }).click();
+  await expect(t.getByText('A simpler plan is in use')).toBeVisible();
+  await expect(t.getByText('already as few payments as possible')).toBeVisible();
+  expect(await stands()).toBe(were);
+  await expect(a.getByText('A simpler plan is in use')).toBeVisible(FAST);
+  await expect(a.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+
+  await t.getByRole('button', { name: 'Undo' }).click();
+  await t.getByRole('dialog', { name: /Go back/ }).getByRole('button', { name: 'Undo' }).click();
+  await expect(t.getByText('A simpler plan is in use')).toBeHidden();
+  await expect(t.getByText(`instead of ${before}`)).toBeVisible();
+  expect(await stands()).toBe(were);
+});
+
+test('a lost answer keeps what was typed and never makes two groups, and pages open offline', async ({ browser }) => {
+  const tej = await user(browser, 'Tej');
+  await guest(tej, 'Meera');
+  const { page } = tej;
+  await page.goto('/#/new-group');
+  await page.getByLabel('Group name').fill('Flat 4B');
+  await page.getByRole('checkbox', { name: /Meera/ }).check();
+  // The server saves it, but the answer never arrives.
+  let lost = false;
+  await page.route('**/api/groups', async r => { if (lost) return r.continue(); lost = true; await r.fetch(); await r.abort(); });
+  await page.getByRole('button', { name: 'Create group' }).click();
+  await expect(page.getByRole('alert')).toContainText('not sure it saved');
+  await expect(page.getByLabel('Group name')).toHaveValue('Flat 4B');
+  await page.getByRole('button', { name: 'Create group' }).click();
+  await expect(top(page).getByRole('heading', { level: 1, name: 'Flat 4B' })).toBeVisible();
+  const { groups, people } = await tej.snap();
+  expect(groups).toHaveLength(1);
+
+  await bill(tej, 'Wi-Fi', 100000, [tej.id, people[0].id], { groupId: groups[0].id });
+  await expect(page.getByRole('button', { name: /Wi-Fi/ })).toBeVisible(FAST);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(top(page).getByRole('heading', { level: 1, name: 'Tej' })).toBeVisible();
+  await page.context().setOffline(true);
+  await page.locator('.gcard').click();
+  await expect(top(page).getByRole('button', { name: /Wi-Fi/ })).toBeVisible();
+  await expect(page.getByText("You're offline. Showing saved balances")).toBeVisible();
 });

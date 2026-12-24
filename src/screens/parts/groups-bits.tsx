@@ -80,7 +80,7 @@ export const Big = ({ v }: { v: Paise }) => { const t = rupees(v); return <div c
 /* ---------- rows ---------- */
 
 export function PersonRow({ p, v, note, to = '/person/' + p.id }: { p: Person; v?: Paise; note?: ReactNode; to?: string }) {
-  return <button type="button" className="li" onClick={() => go(to)}><Avatar who={p} /><span className="tx"><b className="cut">{p.name}</b>{note && <small className="cut">{note}</small>}</span>{v !== undefined ? <Balance v={v} /> : <Icon n="chevron" s={18} />}</button>;
+  return <button type="button" className="li" onClick={() => go(to)}><Avatar who={p} /><span className="tx"><b className="cut">{p.name}</b>{note && <small>{note}</small>}</span>{v !== undefined ? <Balance v={v} /> : <Icon n="chevron" s={18} />}</button>;
 }
 
 export function GroupRow({ g, v }: { g: Group; v: Paise }) {
@@ -160,7 +160,7 @@ export function Bars({ items, total }: { items: { id: string; icon: IconName; na
         const part = total ? i.amount / total : 0;
         return (
           <li key={i.id} className="stack" style={{ gap: 6 }}>
-            <div className="row between wrap bm" style={{ gap: '0 12px' }}><span className="row s2"><Icon n={i.icon} s={20} />{i.name}</span><span className="num"><b>{rupees(i.amount)}</b> <span className="tx-m">{part > 0 && part < 0.01 ? 'under 1' : Math.round(part * 100)}%</span></span></div>
+            <div className="row between wrap bm" style={{ gap: '0 12px' }}><span className="row s2"><Icon n={i.icon} s={20} />{i.name}</span><span className="num"><b>{rupees(i.amount)}</b> <span className="tx-m">{part > 0 && part < 0.01 ? 'under 1' : part > 0.99 && part < 1 ? 'over 99' : Math.round(part * 100)}%</span></span></div>
             <span className="prog" aria-hidden="true"><i style={{ width: `${part * 100}%` }} /></span>
             {i.note && <span className="mu num">{i.note}</span>}
           </li>

@@ -39,7 +39,7 @@ function PersonOf({ s, p, start }: { s: Snapshot; p: PersonT; start: string | nu
     <>
       <Bar title={p.name} right={p.kind === 'deleted' ? undefined : <IconBtn n="more" label="More" onClick={() => setOpen('menu')} />} />
       <div className="pad stack s6" style={{ paddingBottom: 32 }}>
-        {p.blocked && <Banner tone="info" icon="block" title="You blocked this person" action={<Btn kind="" size="sm" onClick={() => setOpen('block')}>Unblock</Btn>}>Old balances stay.</Banner>}
+        {p.blocked && <Banner tone="info" icon="block" title="You blocked this person" action={<Btn kind="" size="sm" onClick={() => setOpen('unblock')}>Unblock</Btn>}>Old balances stay.</Banner>}
         {p.kind === 'deleted' && <Banner tone="info" icon="user" title="This account was deleted">Your bills together stay, so the totals are still right.</Banner>}
         <Rise className="hero orb">
           <div className="row"><Avatar who={p} size="l" /><div className="grow"><div className="l">{v > 0 ? 'Owes you' : v < 0 ? 'You owe' : scopes.length ? 'What you owe each other is the same' : 'You are settled up'}</div><Big v={v} /></div></div>
@@ -96,29 +96,25 @@ function Payments({ p }: { p: PersonT }) {
 
 /* ---------- menu ---------- */
 
-type Open = '' | 'menu' | 'rename' | 'block' | 'report' | 'invite';
+type Open = '' | 'menu' | 'rename' | 'block' | 'unblock' | 'report' | 'invite';
 function Menu({ p, open, setOpen }: { p: PersonT; open: Open; setOpen: (o: Open) => void }) {
   const change = useStep(block);
-  // The dialog keeps its words while it closes, even though the person has just changed.
-  const [was, setWas] = useState(!!p.blocked);
   const close = () => setOpen('');
-  const askBlock = () => { setWas(!!p.blocked); setOpen('block'); };
+  const turn = async (on: boolean) => { await change({ personId: p.id, on }); haptic.success(); toast(on ? 'Blocked. Old balances stay' : 'Unblocked', { icon: 'check-circle' }); };
   const own = p.mine && p.kind === 'guest';
-  const blocked = open === 'block' ? was : !!p.blocked;
   return (
     <>
       <Sheet open={open === 'menu'} title={p.name} onClose={close}>
         {own && <ActionRow icon="edit" label="Rename" note="Everyone who shares a bill with them sees the new name" onClick={() => setOpen('rename')} />}
         {own && <ActionRow icon="share" label="Invite to Split" note="Send a link, so they see their bills" onClick={() => setOpen('invite')} />}
         {p.kind === 'user' && <>
-          <ActionRow icon="block" label={p.blocked ? 'Unblock' : 'Block'} note={p.blocked ? 'They can add you to bills and groups again' : 'They cannot add you to new bills or groups. Old balances stay'} onClick={askBlock} />
+          <ActionRow icon="block" label={p.blocked ? 'Unblock' : 'Block'} note={p.blocked ? 'They can add you to bills and groups again' : 'They cannot add you to new bills or groups. Old balances stay'} onClick={() => setOpen(p.blocked ? 'unblock' : 'block')} />
           <ActionRow icon="flag" label="Report" note="Tell the person who runs Split" onClick={() => setOpen('report')} />
         </>}
         {p.kind === 'guest' && !p.mine && <p className="lede">Someone else added {p.name} by name, so only they can rename or invite them.</p>}
       </Sheet>
-      <Dialog open={open === 'block'} danger={!blocked} title={blocked ? `Unblock ${p.name}?` : `Block ${p.name}?`} yes={blocked ? 'Unblock' : 'Block'} onClose={close}
-        text={blocked ? 'They can add you to bills and groups again.' : 'They cannot add you to new bills or groups. Old balances stay, and you can still settle them. They are not told.'}
-        onYes={async () => { await change({ personId: p.id, on: !blocked }); haptic.success(); toast(blocked ? 'Unblocked' : 'Blocked. Old balances stay', { icon: 'check-circle' }); }} />
+      <Dialog open={open === 'block'} danger title={`Block ${p.name}?`} text="They cannot add you to new bills or groups. Old balances stay, and you can still settle them. They are not told." yes="Block" onClose={close} onYes={() => turn(true)} />
+      <Dialog open={open === 'unblock'} title={`Unblock ${p.name}?`} text="They can add you to bills and groups again." yes="Unblock" onClose={close} onYes={() => turn(false)} />
       <Sheet open={open === 'rename'} title="Rename" onClose={close}><Rename p={p} onDone={close} /></Sheet>
       <Sheet open={open === 'report'} title={`Report ${p.name}`} onClose={close}><Report p={p} onDone={close} /></Sheet>
     </>
