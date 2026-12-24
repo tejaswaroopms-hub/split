@@ -18,7 +18,8 @@ export interface Db {
 let pool: pg.Pool | null = null;
 export function getPool() {
   if (!pool) {
-    pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.onVercel ? 5 : 15, idleTimeoutMillis: 5000, connectionTimeoutMillis: 10000 });
+    pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.onVercel ? 5 : 15, idleTimeoutMillis: 5000, // Waiting for a free connection counts too. Vercel must answer in time; a busy test computer may take longer.
+      connectionTimeoutMillis: config.onVercel ? 10000 : 40000 });
     pool.on('error', () => {});
     if (config.onVercel) attachDatabasePool(pool);
   }

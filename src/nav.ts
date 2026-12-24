@@ -122,3 +122,20 @@ export function back(fallback = '/') {
   }
   else go(fallback, { replace: true });
 }
+
+/* ---------- a place to return to after signing in ---------- */
+
+const KEY = 'split.place';
+/** Someone opened a link before signing in. Kept until this tab closes. */
+export const savePlace = (path: string) => sessionStorage.setItem(KEY, path);
+export const savedPlace = () => sessionStorage.getItem(KEY) ?? undefined;
+export function takePlace() {
+  const p = savedPlace();
+  sessionStorage.removeItem(KEY);
+  return p;
+}
+/** The code when that place is an invite. */
+export const invitedBy = () => savedPlace()?.match(/^\/invite\/([^/?]+)/)?.[1];
+
+/** What every screen gets. For #/bill/123?tab=x: id is '123', parts is ['bill', '123'] and query has tab. */
+export interface ScreenProps { id: string; parts: string[]; query: URLSearchParams }

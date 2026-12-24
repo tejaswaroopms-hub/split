@@ -36,6 +36,7 @@ export interface Change { changeId: Id }
 export interface Person {
   id: Id;
   name: string;
+  /** An address for <img>, never the picture itself. PATCH /me takes a data: address to set a new one. */
   photo?: string;
   /** 0 to 3, the avatar colour. */
   color: number;

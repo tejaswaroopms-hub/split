@@ -12,9 +12,9 @@
     "types": "tsc --noEmit",
     "build": "npm run ocr && vite build",
     "migrate": "tsx db/migrate.ts",
-    "test": "node scripts/run.mjs vitest/vitest.mjs run",
+    "test": "node scripts/run.mjs vitest/vitest.mjs run --maxWorkers=2",
     "test:unit": "node scripts/run.mjs vitest/vitest.mjs run --project unit",
-    "test:server": "node scripts/run.mjs vitest/vitest.mjs run --project server",
+    "test:server": "node scripts/run.mjs vitest/vitest.mjs run --maxWorkers=2 --project server",
     "test:e2e": "node scripts/run.mjs @playwright/test/cli.js test",
     "check": "tsx scripts/check.ts",
     "testdb": "tsx scripts/testdb.ts"
