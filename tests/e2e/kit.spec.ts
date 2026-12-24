@@ -2,10 +2,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 /** The page with every component exists only while building: run these against `npm run dev`, not the built app. */
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, request }) => {
+  test.skip(!(await request.get('/src/main.tsx')).ok(), 'only in the dev server');
   await page.goto('/#/kit');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  test.skip(!(await page.getByRole('heading', { name: 'Kit' }).isVisible()), 'only in the dev server');
 });
 
 test('swipe to confirm goes back after a failed save and can be used again', async ({ page }) => {

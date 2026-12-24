@@ -86,7 +86,7 @@ async function enter(context: BrowserContext, base: string) {
 /** A page of our address with no app in it, to draw the receipt. */
 async function picture(context: BrowserContext, o: Parameters<typeof draw>[1]) {
   const p = await context.newPage();
-  await p.goto('/manifest.webmanifest');
+  await p.goto('/icon-192.png');
   const url = await draw(p, o);
   await p.close();
   return Buffer.from(url.split(',')[1], 'base64');
@@ -99,14 +99,7 @@ const draft = (page: Page) => page.evaluate(() => new Promise<any>((done, fail) 
 
 test('choose a picture, correct it, and go on to a new bill', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ serviceWorkers: 'block' });
-  // The same protections the published app has, so a blocked file shows up here.
-  const rules: { source: string; headers: { key: string; value: string }[] }[] = JSON.parse(readFileSync('vercel.json', 'utf8')).headers;
-  await context.route(u => !u.pathname.startsWith('/api/'), async r => {
-    const got = await r.fetch();
-    const path = new URL(r.request().url()).pathname;
-    const add = Object.fromEntries(rules.filter(x => new RegExp(`^${x.source}$`).test(path)).flatMap(x => x.headers).map(h => [h.key.toLowerCase(), h.value.replace('; upgrade-insecure-requests', '')]));
-    await r.fulfill({ response: got, headers: { ...got.headers(), ...add } });
-  });
+  // The built app is served with the same protections as online, so a blocked file shows up here.
   await enter(context, baseURL!);
   const file = await picture(context, { status: 'Failed' });
   const page = await context.newPage();

@@ -144,6 +144,7 @@ test('alerts: kinds, quiet hours and mutes are saved', async ({ browser, baseURL
   const [tej, asha] = [await person(baseURL!, 'Tej'), await person(baseURL!, 'Asha')];
   await befriend(tej, asha);
   const { page, context } = await tej.open(browser, '/alerts');
+  // Quick taps, one after the other: each one has to be kept.
   await page.getByRole('switch', { name: /New bills/ }).click();
   await page.getByRole('switch', { name: /^Payments/ }).click();
   await page.getByRole('switch', { name: /Quiet hours/ }).click();
@@ -193,3 +194,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await context.close();
   });
 }
+
+for (const fails of [1, 4])
+  test(`a weak connection while opening is not a sign-out (${fails} failed)`, async ({ browser, baseURL }) => {
+    const tej = await person(baseURL!, 'Tej');
+    const { page, context } = await tej.open(browser, '/privacy');
+    let left = fails;
+    await page.route('**/api/snapshot', r => (left-- > 0 ? (left % 2 ? r.abort() : r.fulfill({ status: 500, json: { error: { code: 'server', message: 'x' } } })) : r.continue()));
+    await page.goto('/#/contacts');
+    await page.evaluate(() => new Promise<void>(done => { const d = indexedDB.deleteDatabase('split'); d.onsuccess = d.onerror = d.onblocked = () => done(); }));
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Add by hand' })).toBeVisible({ timeout: 25_000 });
+    expect(left).toBeLessThan(0);
+    await context.close();
+  });

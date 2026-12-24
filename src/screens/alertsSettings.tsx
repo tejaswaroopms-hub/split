@@ -25,7 +25,7 @@ export default function AlertsSettings() {
       <div className="pad stack s6" style={{ paddingBlock: '8px 40px' }}>
         <Phone />
         <Section title="What to alert me about" note="Everything is always in Activity, also when an alert is off. A new sign-in to your account always sends an alert.">
-          {KINDS.map(([k, icon, label, note]) => <Switch key={k} icon={icon} label={label} note={note} on={push[k]} onChange={on => void quickMe({ settings: { push: { ...push, [k]: on } } })} />)}
+          {KINDS.map(([k, icon, label, note]) => <Switch key={k} icon={icon} label={label} note={note} on={push[k]} onChange={on => void quickMe({ settings: { push: { [k]: on } } })} />)}
         </Section>
         <Quiet quiet={quiet} />
         <Muted />

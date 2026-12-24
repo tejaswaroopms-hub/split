@@ -142,11 +142,25 @@ export function affected(path: string, items: Changes['items']): boolean {
 /* ---------- snapshot ---------- */
 
 let snapshotDirty = false;
+/** How often opening the app failed without an answer about who is signed in. 0: we know. */
+let unsure = 0;
+let again: ReturnType<typeof setTimeout> | undefined;
+/**
+ * A weak connection while opening does not mean signed out. Keep asking until the server says yes or no.
+ * After two quick tries the start screen shows, but the app still opens by itself when an answer comes.
+ */
+function askAgain(message: string) {
+  unsure++;
+  if (unsure > 2) session.set({ state: 'out', message });
+  clearTimeout(again);
+  again = setTimeout(() => { if (unsure) void loadSnapshot(); }, Math.min(1000 * 2 ** (unsure - 1), 20_000));
+}
 export const loadSnapshot = single(async () => {
   const mine = epoch;
   try {
     const s = await get<Snapshot>('/snapshot');
     if (mine !== epoch) return;
+    unsure = 0;
     // Another tab signed in as someone else.
     if (account && account.id !== s.me.personId) await forget();
     await become(s.me);
@@ -160,10 +174,14 @@ export const loadSnapshot = single(async () => {
     keep('/snapshot', s);
     enter(s.me);
   } catch (e) {
+    const p = toProblem(e);
+    // A plain no: signed out, waiting or closed.
+    if (['signed-out', 'waiting', 'closed'].includes(p.code)) unsure = 0;
     if (mine !== epoch) return;
     snapshotDirty = true;
     stale.set(!!snapshot.get());
-    if (session.get().state === 'loading') session.set({ state: 'out', message: toProblem(e).message });
+    if (unsure || (session.get().state === 'loading' && !['signed-out', 'waiting', 'closed'].includes(p.code))) askAgain(p.message);
+    else if (session.get().state === 'loading') session.set({ state: 'out', message: p.message });
   }
 });
 
@@ -279,6 +297,7 @@ function poll() {
 export function wake() {
   touched = Date.now();
   if (inside()) poll();
+  else if (unsure) void loadSnapshot();
 }
 
 /** Something of ours was saved: show it here and in our other tabs. Waits a moment so the next screen is right. */

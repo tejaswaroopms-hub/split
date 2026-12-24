@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Me, Settings } from '../../../shared/api';
 import { updateMe } from '../../data/actions';
 import { ApiFail, toProblem, type Try } from '../../data/api';
 import { snapshot } from '../../data/core';
@@ -28,18 +29,35 @@ export function useSure<I, O>(action: (input: I, t: Try) => Promise<O>): (input:
   }, [save.run]);
 }
 
-/** Switches change at once. If the save fails, the switch goes back and we say why. */
-export async function quickMe(patch: Parameters<typeof updateMe>[0]) {
-  const before = snapshot.get();
-  if (!before) return;
-  const { settings, ...rest } = patch;
-  snapshot.set({ ...before, me: { ...before.me, ...(rest as object), settings: { ...before.me.settings, ...settings } } });
-  try { await updateMe(patch); } catch (e) {
-    const now = snapshot.get();
-    if (now) snapshot.set({ ...now, me: before.me });
-    haptic.error();
-    toast(explain(e), { icon: 'alert-circle' });
-  }
+type Patch = Omit<Parameters<typeof updateMe>[0], 'settings'> & { settings?: Omit<Partial<Settings>, 'push'> & { push?: Partial<Settings['push']> } };
+const waiting: Patch[] = [];
+let line: Promise<void> = Promise.resolve();
+const show = (list: Patch[]) => {
+  const now = snapshot.get();
+  if (!now) return;
+  const me = list.reduce<Me>((m, { settings, ...rest }) => ({ ...m, ...(rest as object), settings: { ...m.settings, ...settings, push: { ...m.settings.push, ...settings?.push } } }), now.me);
+  snapshot.set({ ...now, me });
+};
+
+/**
+ * Switches change at once. If the save fails, the switch goes back and we say why.
+ * Send only what changed. Quick taps are saved one after the other, so a later one never undoes an earlier one.
+ */
+export function quickMe(patch: Patch): Promise<void> {
+  const before = snapshot.get()?.me;
+  waiting.push(patch);
+  show([patch]);
+  return (line = line.then(async () => {
+    try { await updateMe(patch as Parameters<typeof updateMe>[0]); } catch (e) {
+      const now = snapshot.get();
+      if (now && before) snapshot.set({ ...now, me: before });
+      haptic.error();
+      toast(explain(e), { icon: 'alert-circle' });
+    }
+    waiting.shift();
+    // The server's answer does not know about the taps that are still waiting.
+    show(waiting);
+  }));
 }
 
 export async function copyText(text: string, said: string) {
