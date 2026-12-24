@@ -34,7 +34,7 @@ export default function Security() {
       <div className="pad stack s6" style={{ paddingBlock: '8px 40px' }}>
         {!lock.on ? (
           <section className="card stack s4">
-            <div className="row"><span className="lead"><Icon n="lock" /></span><span className="grow"><h2 className="t4">Lock the app</h2><span className="mu">Split asks for a PIN when it opens, and again after a minute away.</span></span></div>
+            <div className="row"><span className="lead"><Icon n="lock" /></span><span className="grow"><h2 className="t4">Lock the app</h2><p className="mu">Split asks for a PIN when it opens, and again after a minute away.</p></span></div>
             {canLock() ? <Btn wide icon="lock" onClick={() => open('new')}>Set a PIN</Btn> : <p className="mu">This browser cannot keep a PIN safely.</p>}
           </section>
         ) : (
@@ -68,6 +68,9 @@ export default function Security() {
 
 /* ---------- where this account is signed in ---------- */
 
+/** "Today" in the middle of a sentence. */
+const small = (s: string) => s.replace(/^[TY]/, c => c.toLowerCase());
+
 function Devices() {
   const q = useQuery<{ sessions: Session[] }>('/sessions');
   const [ask, setAsk] = useState<Session | 'others'>();
@@ -81,7 +84,7 @@ function Devices() {
         {list.map(s => (
           <div key={s.id} className="li">
             <span className="lead"><Icon n={/Windows|Mac|Linux/.test(s.device) ? 'globe' : 'smartphone'} /></span>
-            <span className="tx" style={{ overflowWrap: 'anywhere' }}><b>{s.device}</b><small>{s.current ? 'You are using it now' : `Last used ${stamp(s.seenAt)}`}</small><small>Signed in {stamp(s.createdAt)}</small></span>
+            <span className="tx" style={{ overflowWrap: 'anywhere' }}><b>{s.device}</b><small>{s.current ? 'You are using it now' : `Last used ${small(stamp(s.seenAt))}`}</small><small>Signed in {small(stamp(s.createdAt))}</small></span>
             {s.current ? <Chip tone="paid" icon="check-circle">This one</Chip> : <Btn kind="b3" size="sm" label={`Sign out ${s.device}`} onClick={() => setAsk(s)}>Sign out</Btn>}
           </div>
         ))}

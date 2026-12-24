@@ -83,7 +83,7 @@ export default function Contacts() {
             <div className="lst">{friendsNow.slice(0, all || q ? 200 : 5).map(p => (
               <div key={p.id} className="li" style={{ padding: 0 }}>
                 <button type="button" className="row grow" style={{ minHeight: 64, padding: '12px 0 12px 16px' }} onClick={() => { haptic.tap(); go('/person/' + p.id); }}><Avatar who={p} /><span className="tx"><b className="cut">{p.name}</b><small>{p.kind === 'user' ? 'On Split' : 'Added by name'}</small></span></button>
-                <span style={{ paddingRight: 12 }}>{p.mine ? <Btn kind="b3" size="sm" label={`Invite ${p.name}`} onClick={() => setInvite({ name: p.name, personId: p.id })}>Invite</Btn> : <Chip tone="paid" icon="check-circle">On Split</Chip>}</span>
+                <span style={{ paddingRight: 12 }}>{p.mine ? <Btn kind="b3" size="sm" label={`Invite ${p.name}`} onClick={() => setInvite({ name: p.name, personId: p.id })}>Invite</Btn> : <Icon n="chevron" s={18} />}</span>
               </div>
             ))}</div>
             {!all && !q && friendsNow.length > 5 && <Btn kind="" wide onClick={() => setAll(true)}>Show all {friendsNow.length}</Btn>}
@@ -102,7 +102,7 @@ export default function Contacts() {
           <>
             {error && <Banner tone="pend" icon="info" title={error} />}
             {checking && <p className="mu row s2" role="status"><i className="spin" style={{ width: 18, height: 18 }} aria-hidden="true" />Looking for friends who use Split</p>}
-            {problem && <Banner tone="pend" icon="info" title="Not everyone was checked" action={<button type="button" className="lk" onClick={() => void check(book.list)}>Try again</button>}>{problem}</Banner>}
+            {problem && <Banner tone="pend" icon="info" title="Not everyone was checked" action={!/tomorrow/.test(problem) && <button type="button" className="lk" onClick={() => void check(book.list)}>Try again</button>}>{problem}</Banner>}
             {on.length > 0 && <section className="stack s2"><Head>On Split ({on.length})</Head><div className="lst">{on.slice(0, 200).map(x => <Found key={keyOf(x.c)} {...x} added={people.some(p => p.id === x.p.id && p.friend)} />)}</div></section>}
             {off.length > 0 && <Others key={q} list={off} onInvite={c => setInvite({ name: c.name, email: c.email, phone: c.phone })} />}
             <p className="mu ctr">{count(size, 'contact')}, loaded {stamp(book.at)}. Kept on this phone only.</p>

@@ -13,6 +13,7 @@ Private web app for splitting UPI bills in rupees, for up to 100 invited people.
 - `shared/money/`: all money rules. Whole paise only. Never do sums on amounts anywhere else.
 - `server/change.ts`: `change()` is the only way to change shared data: one transaction, one changeId, locks, balances, live updates, Activity.
 - `server/balances.ts`: the only place the server works out balances. `server/routes/*.ts`: one file per area.
+- `server/node.ts` is what Vercel runs. `npm run build` makes `.vercel/output` (see `scripts/output.ts` for headers, region and the nightly job).
 - `db/migrations/`: add a new numbered file; never edit one that is on `main`. Only add things.
 - `src/ui/kit.tsx` components, `src/design/` styles, `src/data/` server data on the phone, `src/device/` phone features, `src/screens/`.
 

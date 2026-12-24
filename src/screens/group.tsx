@@ -56,7 +56,7 @@ function GroupOf({ s, g, start }: { s: Snapshot; g: GroupT; start: string | null
             <div className="lst">{others.map(([p, v]) => (
               <div key={p} className="li" style={{ paddingBlock: 6 }}>
                 <Avatar who={face(p)} /><span className="tx"><b className="cut">{name(p)}</b><small className={`num ${v > 0 ? 'tx-o' : 'tx-w'}`}>{v > 0 ? 'Owes you' : 'You owe'} {rupees(v)}</small></span>
-                <Btn kind="b3" size="sm" label={`Settle with ${name(p)}`} onClick={() => go(`/settle?person=${p}&group=${g.id}`)}>Settle</Btn>
+                <Btn kind="b3" size="sm" label={`Settle with ${name(p)}`} onClick={() => go(`/settle?person=${p}&scope=${g.id}`)}>Settle</Btn>
               </div>
             ))}</div>
           </section>

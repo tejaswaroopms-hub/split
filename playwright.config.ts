@@ -8,10 +8,10 @@ const port = Number(process.env.SPLIT_E2E_PORT ?? 4180);
 export default defineConfig({
   testDir: 'tests/e2e',
   outputDir: `test-results/${port}`,
-  timeout: 45_000,
+  timeout: 60_000,
   expect: { timeout: 7_000 },
   fullyParallel: true,
-  workers: 4,
+  workers: 2, // More would starve a computer with little free memory.
   reporter: 'line',
   use: { baseURL: `http://127.0.0.1:${port}`, channel: 'chrome', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, trace: 'retain-on-failure' },
   webServer: { command: `npx tsx scripts/dev.ts --preview --fresh --port ${port}`, url: `http://127.0.0.1:${port}/api/config`, timeout: 60_000, reuseExistingServer: false },

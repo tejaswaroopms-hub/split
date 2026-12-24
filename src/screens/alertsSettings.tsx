@@ -61,12 +61,12 @@ function Phone() {
   };
   if (!state) return <Skeleton kind="card" />;
   if (state === 'on') return <div className="lst"><Switch icon="bell" label="Alerts on this phone" note="On. Each phone has its own switch" on disabled={busy} onChange={() => void turn(false)} /></div>;
-  if (state === 'install-first') return <section className="card stack s4"><div className="row"><span className="lead"><Icon n="bell" /></span><span className="grow"><h2 className="t4">First add Split to your Home Screen</h2><span className="mu">iPhones only allow alerts from apps that are there.</span></span></div><InstallSteps apple /></section>;
+  if (state === 'install-first') return <section className="card stack s4"><div className="row"><span className="lead"><Icon n="bell" /></span><span className="grow"><h2 className="t4">First add Split to your Home Screen</h2><p className="mu">iPhones only allow alerts from apps that are there.</p></span></div><InstallSteps apple /></section>;
   if (state === 'blocked') return <Banner tone="pend" icon="bell" title="Alerts are blocked for Split">Open your phone’s settings for this browser or for the Split app, choose Notifications, and allow them. Then come back here.</Banner>;
   if (state === 'not-here') return <Banner tone="info" icon="info" title="This browser cannot show alerts">You will still find everything in Activity.</Banner>;
   return (
     <section className="card stack s4">
-      <div className="row"><span className="lead"><Icon n="bell" /></span><span className="grow"><h2 className="t4">Turn on phone alerts</h2><span className="mu">Know at once when a bill needs you. Your phone asks for permission next.</span></span></div>
+      <div className="row"><span className="lead"><Icon n="bell" /></span><span className="grow"><h2 className="t4">Turn on phone alerts</h2><p className="mu">Know at once when a bill needs you. Your phone asks for permission next.</p></span></div>
       <Problem error={error} />
       <Btn wide icon="bell" busy={busy} onClick={() => void turn(true)}>Turn on alerts</Btn>
     </section>

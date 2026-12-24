@@ -11,7 +11,7 @@ import { AddFriendSheet, bookIn, bookOf, InviteSheet, isHere, useStep, useWho, w
 /** The Members tab of a group, and its menu: everything that decides who is in it. */
 
 const Reasons = ({ list }: { list: string[] }) => <ul className="stack s2">{list.map(r => <li key={r} className="row s2" style={{ alignItems: 'flex-start' }}><Icon n="info" s={20} /><span className="grow num">{r}</span></li>)}</ul>;
-const settleHere = (person: string, g: Group) => go(`/settle?person=${person}&group=${g.id}`);
+const settleHere = (person: string, g: Group) => go(`/settle?person=${person}&scope=${g.id}`);
 
 export function Members({ s, g, owner }: { s: Snapshot; g: Group; owner: boolean }) {
   const { me, face, name } = useWho();

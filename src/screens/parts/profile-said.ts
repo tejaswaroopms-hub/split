@@ -52,7 +52,7 @@ export function said(i: Pick<ActivityItem, 'kind' | 'data' | 'needsAction'>, who
     case 'dispute-resolved': return i.needsAction
       ? { title: `${who} answered you about ${bill}`, note: line(mine ? `${mine}, and it counts again` : 'It counts again', inside), quote }
       : { title: `${bill} is sorted out`, note: line(`Closed by ${who}`, inside), quote };
-    case 'payment-asks': return { title: `${who} says ${amount} was paid to you`, note: line('Your balance changes only after you confirm', inside), quote };
+    case 'payment-asks': return { title: `${who} says they paid you ${amount === 'a payment' ? 'back' : amount}`, note: line('Your balance changes only after you confirm', inside), quote };
     case 'payment-confirmed': return { title: `${who} confirmed ${amount}`, note: line('Your balance is updated', inside), quote };
     case 'payment-rejected': return { title: `${who} has not received ${amount}`, note: line('Your balance has not changed', inside), quote };
     case 'payment-changed': return { title: `${who} corrected a payment`, note: line(money('amount') && `It is now ${money('amount')}`, inside), quote };

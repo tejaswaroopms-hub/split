@@ -56,6 +56,7 @@ function Form({ s, g }: { s: Snapshot; g?: Group }) {
   };
 
   return (
+    <>
     <form style={{ display: 'contents' }} noValidate onSubmit={e => { e.preventDefault(); void send(); }}>
       <FormHead icon="users" title={g ? 'Edit group' : 'New group'} text={g ? 'Everyone sees the change' : 'Share bills with the same people'} onClose={() => back(g ? '/group/' + g.id : '/splits')} />
       <div className="pad stack s6" style={{ paddingBlock: '4px 12px' }}>
@@ -79,11 +80,13 @@ function Form({ s, g }: { s: Snapshot; g?: Group }) {
         {missing && <p className="mu ctr" role="status">Still needed: {missing}</p>}
         <Btn type="submit" wide disabled={!!missing} busy={save.busy}>{g ? 'Save changes' : 'Create group'}</Btn>
       </div>
+    </form>
+      {/* Outside the form, or saving a friend would also save the group. */}
       <AddFriendSheet open={adding} onClose={() => setAdding(false)} onAdded={p => { setPeople(x => [...x, p.id]); setFind(''); }} />
       {g && <ConflictSheet<Details> open={!!latest} mine={f} latest={latest ? details(latest) : f} busy={edit.busy} onClose={edit.clear}
         fields={[{ label: 'Name', show: x => x.name }, { label: 'Type', show: x => typeName(x.type) }, { label: 'Description', show: x => x.about }]}
         onKeepMine={() => { if (latest) { setVersion(latest.version); void send(latest.version); } }}
         onUseLatest={() => { if (latest) { setF(details(latest)); setVersion(latest.version); edit.clear(); } }} />}
-    </form>
+    </>
   );
 }

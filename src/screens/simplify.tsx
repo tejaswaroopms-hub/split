@@ -113,7 +113,7 @@ function Side({ title, list, g, settle, strong }: { title: string; list: Transfe
         <li key={t.from + t.to} style={{ paddingTop: 10, borderTop: '1px solid var(--border)', marginTop: 10 }}>
           <div className="bm" style={{ overflowWrap: 'anywhere' }}>{name(t.from)} {t.from === me ? 'pay' : 'pays'} {t.to === me ? 'you' : name(t.to)}</div>
           <b className="num bl">{rupees(t.amount)}</b>
-          {settle && mine(t) && <div><button type="button" className="lk" aria-label={`Settle with ${name(other(t))}`} onClick={() => go(`/settle?person=${other(t)}&group=${g.id}`)}>Settle<Icon n="chevron" s={18} /></button></div>}
+          {settle && mine(t) && <div><button type="button" className="lk" aria-label={`Settle with ${name(other(t))}`} onClick={() => go(`/settle?person=${other(t)}&scope=${g.id}`)}>Settle<Icon n="chevron" s={18} /></button></div>}
         </li>
       ))}</ul>
     </section>

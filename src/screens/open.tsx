@@ -58,7 +58,8 @@ const Fine = ({ v, from }: { v: LinkView; from: string }) => (
   <section className="stack">
     <Banner tone="paid" icon="shield" title="Split never moves money">It only keeps a record. It never asks for a UPI PIN, a card or a password.</Banner>
     <p className="mu">This page shows only this one {v.kind === 'bill' ? 'bill' : 'payment'}. It works until {fullDate(isoDate(new Date(v.expiresAt)))}. Anyone who has the link can answer as {v.you.name}, so keep it to yourself.</p>
-    <p className="mu">Want to keep all your shared bills in one place? Ask {from} to invite you, or <button type="button" className="lk in" onClick={() => go('/')}>see what Split does</button>.</p>
+    <p className="mu">Want to keep all your shared bills in one place? Ask {from} to invite you.</p>
+    <button type="button" className="lk" style={{ justifySelf: 'start' }} onClick={() => go('/')}>See what Split does<Icon n="chevron" s={18} /></button>
   </section>
 );
 const Note = ({ children }: { children: string }) => <p className="box bm" style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{children}</p>;
@@ -167,7 +168,7 @@ function Paid({ v, save, say, onDone }: Pick<Part, 'v' | 'save' | 'say'> & { onD
       <div className="stack s2"><span className="lb" style={{ margin: 0 }}>How?</span><Segmented id="how" label="How did you pay" value={how} onChange={setHow} options={[['upi', 'UPI'], ['cash', 'Cash']]} /></div>
       <p className="mu">This records a payment you made elsewhere. It stays pending until {name(to)} confirms it.</p>
       <Problem error={save.error} />
-      <Btn type="submit" wide busy={save.busy}>Tell {name(to)}</Btn>
+      <Btn type="submit" wide busy={save.busy}>Tell {name(to).split(/\s+/)[0]}</Btn>
     </form>
   );
 }

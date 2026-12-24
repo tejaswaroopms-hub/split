@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs';
 import pg from 'pg';
-import { createServer, preview } from 'vite';
+import { createServer } from 'vite';
 import { migrate } from '../db/migrate';
 import { startPg } from './pg';
+import { serveOutput } from './serve';
 
 /**
  * npm run dev               the app with a local database, on http://localhost:5173
- * npm run dev -- --preview  the built app (needs npm run build first), with offline support, on :4173
+ * npm run dev -- --preview  exactly what goes online (needs npm run build first), on :4173
  * --port N --fresh          another port, or a throwaway database (used by the journeys in tests/e2e)
  */
 const has = (f: string) => process.argv.includes(f);
@@ -27,7 +28,7 @@ process.env.OWNER_EMAILS ??= 'owner@example.com';
 process.env.PRIVACY_CONTACT ??= 'privacy@example.com';
 await migrate(process.env.DATABASE_URL!, console.log);
 
-if (has('--preview')) (await preview({ preview: { port, strictPort: !!port, host: '127.0.0.1' } })).printUrls();
+if (has('--preview')) await serveOutput(port ?? 4173);
 else {
   const s = await createServer({ server: { port, strictPort: !!port, host: '127.0.0.1' } });
   await s.listen();

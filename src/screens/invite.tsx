@@ -33,7 +33,7 @@ export default function Invite({ id: code }: ScreenProps) {
       ? <Empty icon="link" title="This invite does not work" text={q.error!.message} action={<Btn size="md" onClick={home}>Go to Home</Btn>} />
       : <ErrorState title="The invite did not open" error={q.error} busy={q.loading} onRetry={() => void q.reload()} />;
     const { fromName: from, groupName: group, personName: name, billCount: bills } = i;
-    const title = name ? `Are you ${name} on ${from}’s bills?` : group ? `Join ${group}?` : `Connect with ${from}?`;
+    const title = name ? `Are you ${name} on ${from.split(/\s+/)[0]}’s bills?` : group ? `Join ${group}?` : `Connect with ${from}?`;
     const text = name
       ? `${from} added ${name} to ${bills ? count(bills, 'bill') : 'Split'}${group ? ` and to the group ${group}` : ''}. If that is you, ${bills ? 'those bills and balances become yours' : 'say yes to connect'}.`
       : group ? `${from} invited you to this group. You will see its bills and members.` : `${from} invited you. You can then share bills with each other.`;

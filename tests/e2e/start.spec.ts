@@ -72,8 +72,9 @@ test('Welcome, tour, sign-in and three steps lead to Home', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Add bill' }).last()).toBeVisible();
   const me = (await (await page.request.get('/api/snapshot')).json()).me;
   expect(me).toMatchObject({ name: 'Asha Shah', setupDone: true });
-  expect(me.photo).toMatch(/^data:image\/(webp|jpeg);base64,/);
-  expect(me.photo.length).toBeLessThan(38000);
+  const photo = await page.request.get(me.photo);
+  expect(photo.headers()['content-type']).toMatch(/^image\/(webp|jpeg)$/);
+  expect((await photo.body()).length).toBeLessThan(29000);
   expect(me.upi).toBeFalsy();
   // Signed in stays signed in.
   await page.reload();

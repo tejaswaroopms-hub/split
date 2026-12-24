@@ -93,8 +93,8 @@ it('stays exact while many people add, dispute, pay, correct, cancel and simplif
   const ok: Record<string, number> = {};
   const some = (must: User) => [...new Set([must.id, ...Array.from({ length: 1 + rand(3) }, () => any(users).id), users[(users.indexOf(must) + 1) % 6].id])];
 
-  const step = async (n: number) => {
-    const kind = ['bill', 'pay', 'pay', 'decide', 'decide', 'edit', 'dispute', 'resolve', 'correct', 'cancel', 'simplify', 'undo'][n % 12];
+  const step = async (n: number, only?: string) => {
+    const kind = only ?? ['bill', 'pay', 'pay', 'decide', 'decide', 'edit', 'dispute', 'resolve', 'correct', 'cancel', 'simplify', 'undo'][n % 12];
     const u = any(users);
     const bill = any([...bills.values()]);
     const list = [...payments.values()];
@@ -147,6 +147,8 @@ it('stays exact while many people add, dispute, pay, correct, cancel and simplif
   };
   for (let n = 0; n < 360; n += 5) {
     await Promise.all([0, 1, 2, 3, 4].map(i => step(n + i)));
+    // In the crowd a payment nearly always gets in before an undo, so now and then these three run in a row.
+    if (n % 30 === 25) for (const kind of ['bill', 'simplify', 'undo']) await step(n, kind);
     if (n % 90 === 85) await check();
   }
   await check();

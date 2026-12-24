@@ -190,7 +190,7 @@ function AddFriend({ onClose, onAdded, more }: { onClose: () => void; onAdded?: 
     onClose();
   };
   return (
-    <form className="stack s4" noValidate onSubmit={e => { e.preventDefault(); void save(); }}>
+    <form className="stack s4" noValidate onSubmit={e => { e.preventDefault(); e.stopPropagation(); void save(); }}>
       <TextField label="Friend's name" value={name} onChange={setName} maxLength={40} autoComplete="off" autoFocus enterKeyHint="done" error={tried && !name.trim() ? 'Enter a name' : undefined} help="They do not need the app. You can invite them later" />
       <Problem error={add.error} />
       <Btn type="submit" wide busy={add.busy}>Add friend</Btn>

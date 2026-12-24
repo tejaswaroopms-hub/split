@@ -10,14 +10,15 @@
     "dev": "tsx scripts/dev.ts",
     "ocr": "node scripts/copy-ocr.mjs",
     "types": "tsc --noEmit",
-    "build": "npm run ocr && vite build",
+    "build": "npm run build:vercel",
     "migrate": "tsx db/migrate.ts",
     "test": "node scripts/run.mjs vitest/vitest.mjs run --maxWorkers=2",
     "test:unit": "node scripts/run.mjs vitest/vitest.mjs run --project unit",
     "test:server": "node scripts/run.mjs vitest/vitest.mjs run --maxWorkers=2 --project server",
     "test:e2e": "node scripts/run.mjs @playwright/test/cli.js test",
     "check": "tsx scripts/check.ts",
-    "testdb": "tsx scripts/testdb.ts"
+    "testdb": "tsx scripts/testdb.ts",
+    "build:vercel": "npm run ocr && vite build && tsx scripts/build-vercel.ts"
   },
   "dependencies": {
     "@fontsource/anek-latin": "^5.3.1",
@@ -44,6 +45,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "embedded-postgres": "17.12.0-beta.19",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "typescript": "5.9",
     "vite": "^8.4.6",
