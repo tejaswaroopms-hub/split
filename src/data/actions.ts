@@ -106,7 +106,7 @@ export async function recordPayment({ payment, image }: { payment: PaymentInput;
   const receiptId = image ? await uploadImage(image, t.imageId, payment.upiRef).catch(e => { const p = toProblem(e); throw new ApiFail(p.code, p.message, { field: 'receipt' }); }) : payment.receiptId;
   return notTwice(t, `/payments/${t.id}`, 'payment', () => change<{ payment: Payment }>('POST', '/payments', { id: t.id, payment: { ...payment, receiptId } }, t));
 }
-export const decidePayment = ({ id, ...i }: { id: string; confirm: boolean; reason?: string }, t = newTry()) => change('POST', `/payments/${id}/decide`, i, t);
+export const decidePayment = ({ id, ...i }: { id: string; confirm: boolean; reason?: string; /** The version on screen, so nobody confirms an amount that was just corrected. */ version?: number }, t = newTry()) => change('POST', `/payments/${id}/decide`, i, t);
 export const correctPayment = ({ id, ...i }: { id: string; version: number; reason: string; payment: PaymentInput }, t = newTry()) => change('PUT', `/payments/${id}`, i, t);
 export const cancelPayment = ({ id, ...i }: { id: string; reason: string }, t = newTry()) => change('POST', `/payments/${id}/cancel`, i, t);
 
