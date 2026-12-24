@@ -8,7 +8,7 @@ import { config } from '../config';
 import { db, type Db } from '../db';
 import { Fail, invalid, notAllowed, notFound } from '../errors';
 import { requireAppCheck, verifyGoogle } from '../google';
-import { changeId, cleanEmail, emailHash, id, newId, sha256 } from '../ids';
+import { changeId, cleanEmail, emailHash, id, newCode, newId, sha256 } from '../ids';
 import { tell } from '../notify';
 import { del, get, post, type Route } from '../router';
 import { endSessions, isOwner, loadMe, newSession, sessionCookie } from '../session';
@@ -59,6 +59,19 @@ async function openAccount(tx: Db, who: { uid: string; email: string; name: stri
   return { userId, personId, isNew: true };
 }
 
+/** Friends may have added bills for this email before the account existed. Ask about each, once. Nothing moves until they say yes. */
+async function billsWaiting(tx: Db, me: string, hash: string): Promise<Note[]> {
+  const guests = await tx.q("select g.id, g.created_by from people g join people f on f.id = g.created_by and f.kind = 'user' where g.kind = 'guest' and g.email_hash = $1 and g.merged_into is null order by g.created_at limit 20", [hash]);
+  const notes: Note[] = [];
+  for (const g of guests) {
+    const code = newCode();
+    // Only an account with this same email can use it.
+    await tx.q("insert into invites (id, code_hash, from_person, person_id, expires_at) values ($1, $2, $3, $4, now() + interval '1 year')", [newId(), sha256(code), g.created_by, g.id]);
+    notes.push({ to: me, kind: 'connect-asks', needsAction: true, by: g.created_by, data: { code, personId: g.id } });
+  }
+  return notes;
+}
+
 export const routes: Route[] = [
   get('/config', { public: true }, async (): Promise<PublicConfig> => ({
     firebase: config.firebase, vapidKey: config.vapidKey, appCheckKey: config.appCheckKey, privacyContact: config.privacyContact, testSignIn: config.testSignIn,
@@ -92,6 +105,7 @@ export const routes: Route[] = [
       if (isNew && owner)
         for (const w of await tx.q("select email, name, email_hash from allowed_emails where status = 'waiting' order by created_at"))
           notes.push({ to: personId, kind: 'access-asks', needsAction: true, data: { name: w.name, email: w.email, emailHash: w.email_hash } });
+      if (isNew) notes.push(...(await billsWaiting(tx, personId, hash)));
       const code = await newSession(tx, userId, device);
       return { code, me: await loadMe(tx, personId), notes: await tell(tx, notes) };
     });

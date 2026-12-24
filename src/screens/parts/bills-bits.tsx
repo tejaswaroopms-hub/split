@@ -163,7 +163,7 @@ export function ShareSheet({ message, onClose }: { message: Message | null; onCl
 }
 
 /** One friend without an account: whether they opened or answered their link, and a way to send or cancel it. */
-export function GuestLink({ id, link, can, make, error, onCancelled }: { id: string; onCancelled?: () => void; link?: BillLink; can: boolean; error?: { message: string }; make: () => Promise<{ text: string; url: string } | undefined> }) {
+export function GuestLink({ id, link, can, make, error }: { id: string; link?: BillLink; can: boolean; error?: { message: string }; make: () => Promise<{ text: string; url: string } | undefined> }) {
   const n = useNames();
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
@@ -191,7 +191,7 @@ export function GuestLink({ id, link, can, make, error, onCancelled }: { id: str
       </span>}
       {error && <Problem error={error} />}
       <ShareSheet message={message} onClose={() => setMessage(null)} />
-      <Dialog open={sure} title="Cancel this link?" text={`${n.first(id)} will not be able to open it any more. You can send a new one.`} yes="Cancel link" no="Keep it" danger onClose={() => setSure(false)} onYes={async () => { await stop.loud({ id: link!.id }); onCancelled?.(); toast('Link cancelled', { icon: 'check-circle' }); }} />
+      <Dialog open={sure} title="Cancel this link?" text={`${n.first(id)} will not be able to open it any more. You can send a new one.`} yes="Cancel link" no="Keep it" danger onClose={() => setSure(false)} onYes={async () => { await stop.loud({ id: link!.id }); toast('Link cancelled', { icon: 'check-circle' }); }} />
     </div>
   );
 }

@@ -71,7 +71,9 @@ export async function readGroups(db: Db, ids: string[], me: string): Promise<Gro
        (select json_build_object('n', count(*), 'total', coalesce(sum(b.total), 0)) from bills b where b.group_id = g.id and b.status = 'active') bills,
        (select json_build_object('id', s.id, 'transfers', s.transfers, 'by', s.applied_by, 'at', ${ms('s.applied_at')}, 'canUndo', g.owner_id = $2 and not exists (
            select 1 from payment_parts t join payments p on p.id = t.payment_id
-           where t.group_id = g.id and p.status in ('pending', 'confirmed') and p.created_at > s.applied_at))
+           where t.group_id = g.id and p.status in ('pending', 'confirmed') and p.created_at > s.applied_at)
+           -- Undoing would bring debts back to someone who settled and left.
+           and not exists (select 1 from jsonb_array_elements(s.entries) e join group_members m on m.group_id = g.id and m.person_id in ((e->>'from')::uuid, (e->>'to')::uuid) where m.status in ('left', 'removed')))
         from simplify_plans s where s.group_id = g.id and s.undone_at is null order by s.applied_at desc limit 1) plan
      from groups g where g.id = any($1::uuid[])`,
     [ids, me],
@@ -91,6 +93,8 @@ export const toBillLink = (l: Row): BillLink => ({
 });
 
 /** Everyone who paid for or shares a bill. */
+/** The UPI reference belongs to the receipt, so only people on the bill see it. Other group members do not. */
+export const forEyes = <T extends Pick<Bill, 'participants' | 'payers' | 'upiRef'>>(b: T, me: string): T => (peopleOn(b).includes(me) ? b : { ...b, upiRef: undefined });
 export const peopleOn = (b: Pick<Bill, 'participants' | 'payers'>) => [...new Set([...b.participants, ...b.payers.map(p => p.id)])];
 
 /** The same, straight from the database. */

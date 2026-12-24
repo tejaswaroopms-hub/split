@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BillLink, PaymentDetail } from '../../shared/api';
+import type { PaymentDetail } from '../../shared/api';
 import { fullDate, rupees, rupeesExact } from '../../shared/money/format';
 import { cancelPayment, decidePayment, makePaymentLink } from '../data/actions';
 import { useQuery, useReceipt, useSave, useSync } from '../data/hooks';
@@ -37,7 +37,6 @@ function Shown({ d }: { d: PaymentDetail }) {
   const n = useNames();
   const { online } = useSync();
   const [stop, setStop] = useState<'' | 'reject' | 'cancel'>('');
-  const [link, setLink] = useState<BillLink>();
   const decide = useLoudSave(decidePayment);
   const make = useSave(makePaymentLink);
   const receipt = useReceipt(p.receiptId);
@@ -65,9 +64,8 @@ function Shown({ d }: { d: PaymentDetail }) {
         {p.status === 'pending' && p.from === n.me && (
           <div className="stack">
             <Banner tone="pend" icon="clock" title={`Waiting for ${n.first(p.to)} to confirm`}>{guest ? 'They do not use Split. Send them a link to confirm.' : 'They were told. Your balance changes after that.'}</Banner>
-            {guest && <div className="lst"><GuestLink id={p.to} link={link} can={online} error={make.error} onCancelled={() => setLink(l => l && { ...l, state: 'cancelled' })} make={async () => {
+            {guest && <div className="lst"><GuestLink id={p.to} link={d.links[0]} can={online} error={make.error} make={async () => {
               const out = await make.run({ paymentId: p.id });
-              if (out) setLink(out.link);
               return out && { url: out.url, text: `I recorded a payment to you in Split. Please check that you got it:` };
             }} /></div>}
           </div>

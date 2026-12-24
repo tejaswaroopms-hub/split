@@ -238,3 +238,25 @@ it('a group made while a guest is connecting never keeps the old guest record', 
   expect(await app.db.q('select 1 from group_members m join people p on p.id = m.person_id where p.merged_into is not null')).toEqual([]);
   expect(await findMismatches(app.db)).toEqual([]);
 });
+
+it('a friend who joins without the link is asked about bills already added for them', async () => {
+  const email = `ravi${n}@example.com`;
+  const g = await guest(tej, 'Ravi', { emailHash: emailHash(email) });
+  const other = await guest(meera, 'Ravi K', { emailHash: emailHash(email) });
+  await bill(tej.id, null, 5000, tej.id, [tej.id, g.id]);
+  const ravi = await app.user('Ravi', { email });
+  const asks = async () => ((await ravi.get('/snapshot')).actions as ActivityItem[]).filter(a => a.kind === 'connect-asks');
+  expect((await asks()).map(a => a.by).sort()).toEqual([tej.id, meera.id].sort());
+  expect(((await ravi.get('/snapshot')).people as Person[]).map(p => p.id)).toEqual(expect.arrayContaining([tej.id, meera.id]));
+  // Nothing has moved yet, and nobody else can answer.
+  expect((await ravi.get('/snapshot')).balances).toEqual([]);
+  const mine = (await asks()).find(a => a.by === tej.id)!;
+  expect(await asha.fails('POST', `/invites/${mine.data.code}/connect`, { accept: true })).toMatchObject({ status: 403 });
+  await ravi.post(`/invites/${mine.data.code}/connect`, { accept: true });
+  expect((await ravi.get('/snapshot')).balances).toEqual([{ scope: 'direct', from: ravi.id, to: tej.id, amount: 2500 }]);
+  // The normal link for the same guest closes the question too, and "not me" is an answer.
+  const i = await meera.post('/invites', { personId: other.id });
+  await ravi.post(`/invites/${i.code}/connect`, { accept: false });
+  expect(await asks()).toEqual([]);
+  expect(await findMismatches(app.db)).toEqual([]);
+});

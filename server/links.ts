@@ -7,7 +7,7 @@ import { db, type Db, type Row } from './db';
 import { Fail } from './errors';
 import { newId, sha256 } from './ids';
 import { latestPayment, roomFor } from './paymentCore';
-import { peopleOn, readBills, toBillLink } from './read';
+import { canSeeBill, canSeePayment, peopleOn, readBills, toBillLink } from './read';
 
 /*
  * Links for friends without an account. One link speaks for one guest, about one bill or one payment.
@@ -39,7 +39,9 @@ export async function findLink(q: Db, code: string, hold = false): Promise<OpenL
       [l.bill_id, l.person_id],
     )
     : await q.one("select 1 from payments where id = $1 and to_person = $2 and status <> 'cancelled'", [l.payment_id, l.person_id]);
-  if (!alive) throw stopped();
+  // Whoever made the link must still be able to see it themselves. A link never shows more than its maker may see.
+  const maker = alive && (l.bill_id ? await canSeeBill(q, l.created_by, l.bill_id) : await canSeePayment(q, l.created_by, l.payment_id));
+  if (!maker) throw stopped();
   return { id: l.id, kind: l.kind, billId: l.bill_id, paymentId: l.payment_id, guest: l.person_id, maker: l.created_by, expiresAt: +l.expires_at };
 }
 

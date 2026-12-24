@@ -243,4 +243,5 @@ import('./ui/features').then(
   f => root.render(<LazyMotion features={f.default} strict><MotionConfig reducedMotion="user"><Guard where="app" whole><App /></Guard></MotionConfig></LazyMotion>),
   () => { document.documentElement.dataset.theme = 'light'; root.render(<div className="shell"><div className="page flow"><NotOpened again={() => location.reload()} /></div></div>); },
 );
-startWorker();
+// A friend who only opens one shared bill does not need the whole app on their phone.
+if (!location.hash.startsWith('#/open/')) startWorker();

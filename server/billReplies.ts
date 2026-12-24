@@ -5,6 +5,7 @@ import type { Tx } from './change';
 import { Fail, invalid, notAllowed } from './errors';
 import { newId } from './ids';
 import { peopleOn } from './read';
+import { short } from './text';
 
 /*
  * Answers to a bill. The app and the links for people without an account both use these.
@@ -13,8 +14,6 @@ import { peopleOn } from './read';
 
 type Item = Bill['disputes'][number];
 const openItem = (bill: Bill, by: string) => bill.disputes.find(d => d.by === by && d.state === 'open');
-/** Enough of what was said for an alert. The rest is on the bill. */
-const short = (s: string) => (s.length > 140 ? s.slice(0, 139) + '…' : s);
 
 async function say(tx: Tx, billId: string, personId: string, text: string, disputeId?: string) {
   await tx.q('insert into bill_comments (id, bill_id, dispute_id, by_person, text, at) values ($1, $2, $3, $4, $5, clock_timestamp())', [newId(), billId, disputeId ?? null, personId, text]);

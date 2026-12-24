@@ -6,10 +6,10 @@ import { commentOnBill, replyToBill, resolveDispute } from '../billReplies';
 import { assertNotBlocked } from '../blocks';
 import { assertCanAdd } from '../canAdd';
 import { change, type Tx } from '../change';
-import { db } from '../db';
+import { db, type Row } from '../db';
 import { Fail, invalid, notAllowed, notFound } from '../errors';
 import { changeId, isId } from '../ids';
-import { BILLS_I_SEE, groupPeople, idFrom, peopleOn, readBills, toBillLink, withAccounts } from '../read';
+import { forEyes, BILLS_I_SEE, groupPeople, idFrom, peopleOn, readBills, toBillLink, withAccounts } from '../read';
 import { del, get, post, put, type Route } from '../router';
 
 const PAGE = 30;
@@ -79,7 +79,7 @@ async function create(tx: Tx, id: string, b: BillInput): Promise<Bill> {
   const can = await withAccounts(tx, [...new Set([...everyone, ...here])]);
   for (const to of everyone) if (can.has(to)) tx.note({ to, kind: 'bill-added', needsAction: true, billId: id, groupId: b.groupId ?? undefined, data: { title: b.title, total: b.total, share: b.shares[to] ?? 0 } });
   tx.touch(can, 'bill', id);
-  return latest(tx, id);
+  return forEyes(await latest(tx, id), tx.by);
 }
 
 const FIELDS = ['title', 'total', 'date', 'category', 'note', 'payers', 'participants', 'method', 'input', 'shares', 'receiptId', 'upiRef', 'payee'] as const;
@@ -99,7 +99,7 @@ async function edit(tx: Tx, id: string, version: number, why: string, b: BillInp
   const { bill: old, group } = at;
   assertKeeper(at, me);
   assertLive(at);
-  if (version !== old.version) throw new Fail('conflict', 'Someone else changed this bill first', { latest: old });
+  if (version !== old.version) throw new Fail('conflict', 'Someone else changed this bill first', { latest: forEyes(old, me) });
   if (b.groupId !== old.groupId) throw invalid('A bill cannot be moved to another group. Delete it and add it there', 'groupId');
 
   const was = peopleOn(old);
@@ -108,6 +108,8 @@ async function edit(tx: Tx, id: string, version: number, why: string, b: BillInp
   // People already on the bill may stay on it, even if they have left the group since.
   await assertMayJoin(tx, me, b.groupId, now.filter(p => !was.includes(p)), group?.here ?? []);
 
+  // A group owner who is not on the bill cannot see its UPI reference, so it is kept as it was.
+  if (!was.includes(me)) b = { ...b, upiRef: b.upiRef ?? old.upiRef };
   const changed = FIELDS.filter(f => text(old[f]) !== text(b[f]));
   if (!changed.length) throw invalid('Nothing has changed yet');
   const next = version + 1;
@@ -155,7 +157,7 @@ async function edit(tx: Tx, id: string, version: number, why: string, b: BillInp
     } else if (shown) tx.note({ ...note, kind: 'bill-edited', data });
   }
   tx.touch(can, 'bill', id);
-  return latest(tx, id);
+  return forEyes(await latest(tx, id), tx.by);
 }
 
 /** Payments are never touched. Without the bill, the balance simply turns the other way. */
@@ -168,7 +170,7 @@ async function remove(tx: Tx, id: string, why?: string): Promise<Bill> {
   // done_at is exactly deleted_at, so restoring can bring back just these.
   await tx.q('update activity set done_at = now() where bill_id = $1 and needs_action and done_at is null', [id]);
   await announce(tx, at, 'deleted', why);
-  return latest(tx, id);
+  return forEyes(await latest(tx, id), tx.by);
 }
 
 async function restore(tx: Tx, id: string): Promise<Bill> {
@@ -179,7 +181,7 @@ async function restore(tx: Tx, id: string): Promise<Bill> {
   await tx.q('update activity a set done_at = null from bills b where b.id = $1 and a.bill_id = b.id and a.needs_action and a.done_at = b.deleted_at', [id]);
   await tx.q("update bills set status = 'active', deleted_at = null, updated_at = now(), version = version + 1 where id = $1", [id]);
   await announce(tx, at, 'restored');
-  return latest(tx, id);
+  return forEyes(await latest(tx, id), tx.by);
 }
 
 async function announce(tx: Tx, at: Loaded, what: 'deleted' | 'restored', why?: string) {
@@ -193,7 +195,7 @@ async function announce(tx: Tx, at: Loaded, what: 'deleted' | 'restored', why?: 
   tx.touch(can, 'activity');
 }
 
-const cursor = z.tuple([z.string().max(10), z.string().max(40), z.uuid()]);
+const cursor = z.tuple([z.iso.date(), z.string().regex(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?[+-]\d\d(:?\d\d)?$/), z.uuid()]);
 function readCursor(s: string | null) {
   if (!s) return [null, null, null];
   try { return cursor.parse(JSON.parse(Buffer.from(s, 'base64url').toString())); } catch { throw invalid('Start the list again from the top', 'before'); }
@@ -202,7 +204,7 @@ function readCursor(s: string | null) {
 async function list(me: string, q: URLSearchParams): Promise<Page<Bill>> {
   const [scope, person, month] = [q.get('scope'), q.get('person'), q.get('month')];
   if (person && !isId(person)) throw notFound();
-  if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw invalid('Choose a month', 'month');
+  if (month && !/^[12]\d{3}-(0[1-9]|1[0-2])$/.test(month)) throw invalid('Choose a month', 'month');
   if (scope && scope !== 'direct') {
     // Someone who left still has the bills they are on. A stranger learns nothing, not even that the group exists.
     if (!(await db.one('select 1 from group_members where group_id = $1 and person_id = $2', [idFrom(scope), me]))) throw notFound();
@@ -224,7 +226,7 @@ async function list(me: string, q: URLSearchParams): Promise<Page<Bill>> {
   const page = rows.slice(0, PAGE);
   const last = page[PAGE - 1];
   return {
-    items: await readBills(db, page.map(r => r.id)),
+    items: (await readBills(db, page.map(r => r.id))).map(b => forEyes(b, me)),
     next: rows.length > PAGE ? Buffer.from(JSON.stringify([last.date, last.at, last.id])).toString('base64url') : undefined,
   };
 }
@@ -240,9 +242,10 @@ async function detail(me: string, id: string): Promise<BillDetail> {
   const on = peopleOn(bill).includes(me);
   const live = bill.status === 'active' && !group?.deleted;
   const keeper = at.keepers.includes(me) && !group?.deleted;
+  const hide = (x: Row | null) => (x && !on ? { ...x, upiRef: undefined } : x ?? undefined);
   return {
-    bill,
-    history: history.map(h => ({ id: h.id, by: h.by_person, what: h.what, reason: h.reason ?? undefined, before: h.before ?? undefined, after: h.after ?? undefined, version: h.version, at: +h.at })),
+    bill: forEyes(bill, me),
+    history: history.map(h => ({ id: h.id, by: h.by_person, what: h.what, reason: h.reason ?? undefined, before: hide(h.before), after: hide(h.after), version: h.version, at: +h.at })),
     comments: comments.map(c => ({ id: c.id, by: c.by_person, text: c.text, at: +c.at, disputeId: c.dispute_id ?? undefined })),
     links: links.map(toBillLink),
     // On a deleted bill, `delete` means they may restore it.

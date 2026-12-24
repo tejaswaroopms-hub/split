@@ -20,7 +20,7 @@ export async function tell(db: Db, notes: Note[]): Promise<(Note & { id: string 
   // Always in the same order, so two saves never wait for each other.
   const ready = notes.map(n => ({ ...n, id: newId() })).sort((a, b) => (a.to < b.to ? -1 : 1));
   for (const n of ready) {
-    await db.q('insert into activity (id, person_id, kind, needs_action, data) values ($1, $2, $3, $4, $5)', [n.id, n.to, n.kind, n.needsAction ?? false, n.data ?? {}]);
+    await db.q('insert into activity (id, person_id, kind, needs_action, data, by_person) values ($1, $2, $3, $4, $5, $6)', [n.id, n.to, n.kind, n.needsAction ?? false, n.data ?? {}, n.by ?? null]);
     await bump(db, n.to, 'activity');
   }
   return ready;

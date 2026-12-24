@@ -1,4 +1,5 @@
 import { importPKCS8, SignJWT } from 'jose';
+import { short } from './text';
 import type { ActivityKind, AlertKind } from '../shared/api';
 import { rupees } from '../shared/money/format';
 import { onNotes, type Note } from './change';
@@ -31,12 +32,10 @@ export const isQuiet = (quiet: { from: number; to: number } | null, minute: numb
 /** Minutes after midnight in India, which is always 5 hours 30 minutes ahead. */
 export const indiaMinute = (at = Date.now()) => (Math.floor(at / 60_000) + 330) % 1440;
 
-const short = (s: string, max = 100) => ([...s].length > max ? [...s].slice(0, max - 1).join('') + '…' : s);
-
 /** What the alert says. `who` acted, `place` is the group's name. */
 export function words(n: Pick<Note, 'kind' | 'data' | 'needsAction'>, who: string, place?: string): { title: string; body: string } {
   const d = n.data ?? {};
-  const text = (k: string) => (typeof d[k] === 'string' && d[k] ? short(d[k] as string) : '');
+  const text = (k: string) => (typeof d[k] === 'string' && d[k] ? short(d[k] as string, 100) : '');
   const money = (k: string) => (typeof d[k] === 'number' ? rupees(d[k] as number) : '');
   const bill = text('title') || 'a bill';
   const group = place || text('title') || 'a group';

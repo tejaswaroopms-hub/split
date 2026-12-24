@@ -99,7 +99,12 @@ it('puts a backup back exactly, with the same balances, through the real command
     const [a, b] = [(await app.db.q(all)).map(r => r.r), (await c.query(all)).rows.map(r => r.r)];
     // Every phone is made to load everything again.
     if (t === 'feed') expect(b.map(r => r.rev - 1000000).sort()).toEqual(a.map(r => r.rev).sort());
-    else expect(b, t).toEqual(a);
+    // Phones and links that were ended after the backup must not come back to life.
+    else if (['sessions', 'links', 'invites'].includes(t)) {
+      const end = t === 'sessions' ? 'ended_at' : 'cancelled_at';
+      expect(b.map(r => ({ ...r, [end]: null })), t).toEqual(a.map(r => ({ ...r, [end]: null })));
+      expect(b.every(r => r[end] || r.used_at), t).toBe(true);
+    } else expect(b, t).toEqual(a);
   }
   expect((await c.query('select count(*) n from bill_payers')).rows[0].n).toBeGreaterThan(1);
   expect(await findMismatches(wrap(c))).toEqual([]);

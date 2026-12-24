@@ -94,6 +94,8 @@ function Saved({ d, tab: first }: { d: BillDetail; tab: string | null }) {
   const undo = () => void restoreBill({ id: b.id }).then(() => toast('Bill restored', { icon: 'check-circle' }), e => toast(explain(e), { icon: 'alert-circle' }));
   const accept = async () => { if (await reply.run({ id: b.id, reply: 'accept', version: b.version })) { haptic.success(); toast('Accepted', { icon: 'check-circle' }); } else haptic.error(); };
   // Go to the box for writing, which may be further down.
+  // Kept here, so a half written comment is still there after looking at another tab.
+  const [note, setNote] = useState('');
   const talk = () => { setTab('talk'); setTimeout(() => document.querySelector<HTMLElement>('main:not([inert]) textarea')?.focus(), 60); };
   const start = (kind: 'dispute' | 'question') => { reply.clear(); setMenu(false); setAsk(kind); };
   return (
@@ -126,7 +128,7 @@ function Saved({ d, tab: first }: { d: BillDetail; tab: string | null }) {
                 )}
               </div>
             )}
-            {tab === 'talk' && <Talk d={d} />}
+            {tab === 'talk' && <Talk d={d} text={note} setText={setNote} />}
             {tab === 'history' && <Steps list={d.history.map(h => sentence(h, n))} />}
           </m.div>
         </div>
@@ -227,9 +229,8 @@ function Words({ open, title, label, hint, yes, busy, error, onClose, onSend }: 
   );
 }
 
-function Talk({ d }: { d: BillDetail }) {
+function Talk({ d, text, setText }: { d: BillDetail; text: string; setText: (t: string) => void }) {
   const n = useNames();
-  const [text, setText] = useState('');
   const say = useSave(comment);
   const send = async () => { if (text.trim() && (await say.run({ billId: d.bill.id, text: text.trim() }))) setText(''); };
   return (

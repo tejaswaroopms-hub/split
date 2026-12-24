@@ -5,7 +5,7 @@ import { DIRECT } from '../../shared/money/types';
 import { toActivityItem } from '../activityItem';
 import { db } from '../db';
 import { invalid } from '../errors';
-import { BILLS_I_SEE, readBills, readGroups, readPayments } from '../read';
+import { forEyes, BILLS_I_SEE, readBills, readGroups, readPayments } from '../read';
 import { get, type Route } from '../router';
 import { loadMe } from '../session';
 import { visiblePeople } from '../visible';
@@ -34,7 +34,7 @@ async function snapshot(me: string): Promise<Snapshot> {
          and exists (select 1 from disputes d where d.bill_id = b.id and d.kind = 'dispute' and d.state = 'open')
        order by b.created_at desc, b.id`,
     ).then(x => readBills(db, x)),
-    ids(`select b.id from bills b where b.status = 'active' and b.id in ${BILLS_I_SEE} order by b.date desc, b.created_at desc, b.id desc limit ${RECENT}`).then(x => readBills(db, x)),
+    ids(`select b.id from bills b where b.status = 'active' and b.id in ${BILLS_I_SEE} order by b.date desc, b.created_at desc, b.id desc limit ${RECENT}`).then(async x => (await readBills(db, x)).map(b => forEyes(b, me))),
     db.q(
       `with m as (select date_trunc('month', now() at time zone 'Asia/Kolkata')::date first)
        select to_char(m.first, 'YYYY-MM') as month, b.category, count(b.id) n, coalesce(sum(b.total), 0) total, coalesce(sum(s.amount), 0) share
@@ -82,7 +82,7 @@ async function changes(me: string, since: number): Promise<Changes> {
 
 export const routes: Route[] = [
   get('/snapshot', {}, ctx => snapshot(ctx.me.personId)),
-  get('/changes', {}, ctx => {
+  get('/changes', { light: true }, ctx => {
     const since = Number(ctx.query.get('since') ?? 0);
     if (!Number.isSafeInteger(since) || since < 0) throw invalid('Start again', 'since');
     return changes(ctx.me.personId, since);

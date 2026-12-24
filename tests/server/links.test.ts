@@ -207,6 +207,10 @@ it('a guest confirms or refuses a payment by link', async () => {
   expect((await answer(await link(q.id), { reply: 'reject', text: 'Nothing came' })).view.payment!.status).toBe('rejected');
   const r = await record(1000);
   const last = await link(r.id);
+  expect((await tej.get(`/payments/${r.id}`)).links).toMatchObject([{ personId: ravi.id, state: 'open' }]);
+  await tej.post(`/links/${(await tej.get(`/payments/${r.id}`)).links[0].id}/cancel`);
+  expect((await open(last)).status).toBe(410);
+  expect((await tej.get(`/payments/${r.id}`)).links[0].state).toBe('cancelled');
   await tej.post(`/payments/${r.id}/cancel`, { reason: 'x' });
   expect((await open(last)).status).toBe(410);
   expect(await findMismatches(app.db)).toEqual([]);

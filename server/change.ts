@@ -12,6 +12,8 @@ type FeedKind = Changes['items'][number]['kind'];
 export interface Note {
   to: string;
   kind: ActivityKind;
+  /** Only for tell() in notify.ts, where nobody is acting. A change always uses its own actor. */
+  by?: string;
   needsAction?: boolean;
   billId?: string;
   paymentId?: string;

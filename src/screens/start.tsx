@@ -211,7 +211,7 @@ function SetupForm({ at, me }: { at: number; me: Me }) {
   const next = async (skip = false) => {
     setTried(true);
     if ((at === 0 && !name.trim()) || (at === 1 && !skip && badUpi)) return haptic.error();
-    const done = await save.run(at === 0 ? { name: name.trim(), photo: photo ?? null, color } : at === 1 ? { upi: (skip ? me.upi : upi.trim()) || null } : { setupDone: true });
+    const done = await save.run(at === 0 ? { name: name.trim(), color, /* The saved photo is an address. Only a new picture is sent. */ ...(photo !== me.photo && { photo: photo ?? null }) } : at === 1 ? { upi: (skip ? me.upi : upi.trim()) || null } : { setupDone: true });
     if (!done) return haptic.error();
     setTried(false);
     if (at < 2) go(PATHS[at + 1]);

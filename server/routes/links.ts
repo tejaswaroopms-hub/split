@@ -124,7 +124,7 @@ export const routes: Route[] = [
       if ((link.kind === 'payment') !== (reply === 'confirm' || reply === 'reject')) throw invalid('This link cannot be used for that');
       try {
         if (reply === 'paid') await sayPaid(tx, link, o);
-        else if (reply === 'confirm' || reply === 'reject') await decidePayment(tx, link.paymentId!, { confirm: reply === 'confirm', reason: text, version: o.version });
+        else if (reply === 'confirm' || reply === 'reject') await decidePayment(tx, link.paymentId!, { confirm: reply === 'confirm', reason: text || 'Answered with the link', version: o.version });
         else {
           if (o.version === undefined) throw invalid('Open the link again before you answer', 'version');
           await replyToBill(tx, { billId: link.billId!, personId: guest, reply, text, version: o.version });

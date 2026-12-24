@@ -28,8 +28,13 @@ try {
   const count = await restore(url, from, async c => {
     const wrong = await findMismatches(wrap(c));
     if (wrong.length) throw new Error(`The balances do not match the bills in ${wrong.length} place(s). Nothing was saved`);
+    // The backup remembers phones and links that may have been signed out or cancelled since. Everyone signs in again, and links are made again.
+    await c.query('update sessions set ended_at = coalesce(ended_at, now())');
+    await c.query('update links set cancelled_at = coalesce(cancelled_at, now())');
+    await c.query('update invites set cancelled_at = coalesce(cancelled_at, now()) where used_at is null');
+    await c.query('delete from push_tokens');
   });
-  console.log('Restored, and every balance matches the bills');
+  console.log('Restored, and every balance matches the bills. Everyone has to sign in again');
   for (const [table, rows] of Object.entries(count)) console.log(`  ${table}: ${rows}`);
 } catch (e) {
   console.error((e as Error).message);

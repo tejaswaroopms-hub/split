@@ -85,7 +85,7 @@ export const routes: Route[] = [
       const title = await asOwner(tx, id);
       const [group] = await readGroups(tx, [id], me);
       if (!group.plan) throw invalid('There is no plan to undo');
-      if (!group.plan.canUndo) throw invalid('Someone has recorded a payment since, so the plan can no longer be undone');
+      if (!group.plan.canUndo) throw invalid('Someone has recorded a payment or left the group since, so the plan can no longer be undone');
       await tx.q('update simplify_plans set undone_by = $2, undone_at = clock_timestamp() where id = $1', [group.plan.id, me]);
       await tellAll(tx, id, title, 'plan-undone', group.plan.transfers.length);
       return {};

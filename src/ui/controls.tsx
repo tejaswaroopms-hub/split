@@ -188,12 +188,16 @@ interface MoneyProps { label: string; value: number; percent?: boolean; onChange
 /** Type an amount (or a percent) right where it is shown. `value` is paise, or hundredths of a percent. */
 export function MoneyInput({ label, value, percent, onChange, big, pinned, wrong, autoFocus, disabled }: MoneyProps) {
   const [typing, setTyping] = useState<string | null>(null);
+  const box = useRef<HTMLInputElement>(null);
+  const just = useRef(false);
+  // Selected at once, so the first key replaces the old amount and no key is lost.
+  useLayoutEffect(() => { if (just.current) { just.current = false; box.current?.select(); } }, [typing]);
   const shown = value ? groupTyped(fromPaise(value)) : '';
   return (
     <label className={`mf num ${big ? 'big' : ''} ${pinned ? 'pin' : ''} ${wrong ? 'e' : ''} ${disabled ? 'd' : ''} ${!big && shown.length > 9 ? 'long' : ''}`}>
       {!percent && <span aria-hidden="true">₹</span>}
-      <input inputMode="decimal" autoComplete="off" autoFocus={autoFocus} aria-label={label} aria-invalid={wrong || undefined} disabled={disabled} placeholder="0" value={typing ?? shown}
-        onFocus={e => { setTyping(value ? fromPaise(value) : ''); const el = e.target; setTimeout(() => el.select(), 0); }}
+      <input ref={box} inputMode="decimal" autoComplete="off" autoFocus={autoFocus} aria-label={label} aria-invalid={wrong || undefined} disabled={disabled} placeholder="0" value={typing ?? shown}
+        onFocus={e => { const old = value ? fromPaise(value) : ''; just.current = true; setTyping(old); const el = e.target; /* A tap puts the cursor in the text just after this. Select again, unless typing has started. */ setTimeout(() => { if (el.value === old) el.select(); }, 0); }}
         onBlur={() => setTyping(null)}
         onChange={e => {
           const t = e.target.value.replace(/[^\d.]/g, '');

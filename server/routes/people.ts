@@ -185,9 +185,15 @@ export const routes: Route[] = [
       if (await tx.one('select 1 from blocks where by_person = $1 and person_id = $2', [from, me])) throw new Fail('gone', 'This invite was cancelled');
       if (await tx.one('select 1 from blocks where by_person = $1 and person_id = $2', [me, from])) throw invalid('You blocked this person. Unblock them first');
 
+      // The same question may also wait in Activity. Closed first, because the guest's records are about to change.
+      if (i.person_id && (await tx.q("update activity set done_at = now(), read_at = coalesce(read_at, now()) where person_id = $1 and kind = 'connect-asks' and done_at is null and data->>'personId' = $2 returning id", [me, i.person_id])).length) tx.touch([me], 'activity');
+
       const guest = b.accept ? (i.person_id as string | null) ?? undefined : undefined;
       const group = b.accept ? (i.group_id as string | null) ?? undefined : undefined;
       const { groups } = await lockForConnect(tx, { guest, me, group });
+      // The owner may have taken this person out after the invite was made. An old link must not bring them back.
+      const out = group && (await tx.one("select 1 from group_members where group_id = $1 and person_id = any($2::uuid[]) and status = 'removed' and ended_at > $3", [group, guest ? [me, guest] : [me], i.created_at]));
+      if (out && !guest) throw new Fail('gone', 'This group invite no longer works. Ask for a new one');
       if (guest) {
         const g = (await tx.one('select kind, created_by, merged_into, email_hash from people where id = $1', [guest]))!;
         if (g.kind !== 'guest' || g.created_by !== from || g.merged_into) throw new Fail('gone', 'This invite has already been used');
@@ -195,7 +201,7 @@ export const routes: Route[] = [
         if (g.email_hash && g.email_hash !== mine.email_hash) throw notAllowed('This invite is for a different email. Sign in with the email your friend used');
         await takeOver(tx, guest, me, groups);
       }
-      if (group) {
+      if (group && !out) {
         // The sender may have left the group since, and then their invite no longer opens it.
         const g = await tx.one(
           `select g.name, g.owner_id, g.archived_at from groups g join group_members m on m.group_id = g.id where g.id = $1 and g.deleted_at is null and m.person_id = $2 and m.status = 'active'`,
@@ -222,7 +228,7 @@ export const routes: Route[] = [
       await tx.q('update invites set used_by = $2, used_at = now() where id = $1', [i.id, me]);
       tx.touch([me], 'person', from);
       tx.touch([from], 'person', me);
-      tx.note({ to: from, kind: 'friend-joined', groupId: group, data: { connected: guest ? 1 : 0 } });
+      tx.note({ to: from, kind: 'friend-joined', groupId: out ? undefined : group, data: { connected: guest ? 1 : 0 } });
       return {};
     });
   }),

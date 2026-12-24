@@ -1,7 +1,7 @@
 import { config } from './config';
 import { db } from './db';
 import { Fail, notFound } from './errors';
-import { clientKey, limit } from './limits';
+import { clientKey, limit, limitLight } from './limits';
 import { match, type Caller, type Ctx, type Route } from './router';
 import { readSession, routes as auth } from './routes/auth';
 import { routes as activity } from './routes/activity';
@@ -32,6 +32,8 @@ export async function handle(req: Request): Promise<Response> {
   url.searchParams.delete('__path');
   const headers = new Headers({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
   let route: Route | undefined;
+  // Until a request has passed the limits it may come from anyone, so it must not be able to write anything.
+  let counted = false;
   try {
     const hit = match(routes, req.method, path);
     if (!hit) throw notFound();
@@ -39,13 +41,17 @@ export async function handle(req: Request): Promise<Response> {
 
     // Only our own pages may make changes with someone's cookie.
     if (req.method !== 'GET') {
-      const origin = req.headers.get('origin');
-      if (!origin || new URL(origin).host !== (req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? url.host)) throw new Fail('not-allowed', 'This request did not come from Split');
+      const origin = URL.parse(req.headers.get('origin') ?? '');
+      if (!origin || origin.host !== (req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? url.host)) throw new Fail('not-allowed', 'This request did not come from Split');
     }
 
     const caller: Caller | null = await readSession(req);
     if (!route.public && !caller) throw new Fail('signed-out', 'Please sign in again');
-    await limit(`${caller ? caller.personId : clientKey(req)}:${route.method} ${route.path}`, route.perMinute ?? (route.public ? 60 : 240));
+    const who = `${caller ? caller.personId : clientKey(req)}:${route.method} ${route.path}`;
+    const most = route.perMinute ?? (route.public ? 60 : 240);
+    if (route.light) limitLight(who, most);
+    else await limit(who, most);
+    counted = true;
 
     const ctx: Ctx = {
       req, url, params: hit.params, query: url.searchParams,
@@ -77,7 +83,7 @@ export async function handle(req: Request): Promise<Response> {
     // Never the error text: it could hold a name or an amount.
     console.error('failed', req.method, route?.path ?? 'unknown', code ?? (e as Error).name);
     if (!config.onVercel) console.error(e);
-    if (req.method !== 'GET') await db.q('insert into app_events (name, data) values ($1, $2)', ['save-failed', { route: route?.path ?? null, code: code ?? null }]).catch(() => {});
+    if (counted && req.method !== 'GET') await db.q('insert into app_events (name, data) values ($1, $2)', ['save-failed', { route: route?.path ?? null, code: code ?? null }]).catch(() => {});
     return json(new Fail('server', 'Something went wrong. Nothing was saved, so you can try again').toJSON(), 500, headers);
   }
 }

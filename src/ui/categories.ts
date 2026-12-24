@@ -5,7 +5,7 @@ import type { D3Name } from './d3';
 const CATEGORIES: Record<string, { name: string; icon: IconName; words: RegExp }> = {
   food: { name: 'Food', icon: 'food', words: /lunch|dinner|breakfast|brunch|restaurant|pizza|biryani|swiggy|zomato|food|snack|\bbar\b|brew|kitchen|dosa/i },
   chai: { name: 'Chai & coffee', icon: 'chai', words: /chai|\btea\b|coffee|cafe|starbucks|blue tokai/i },
-  travel: { name: 'Travel', icon: 'travel', words: /flight|train|hotel|villa|\btrip|irctc|indigo|resort|hostel|airbnb|\boyo\b|\bbus\b|\btoll|scooter|\bbike/i },
+  travel: { name: 'Travel', icon: 'travel', words: /flight|train|hotel|villa|\btrip|irctc|indigo|resort|hostel|airbnb|\boyo\b|airport|\bbus\b|\btoll|scooter|\bbike/i },
   fuel: { name: 'Fuel', icon: 'fuel', words: /petrol|diesel|fuel|\bcng\b|indian oil|hpcl|bpcl/i },
   rent: { name: 'Rent', icon: 'rent', words: /\brent\b|deposit|maintenance|society/i },
   utilities: { name: 'Utilities', icon: 'utilities', words: /electric|power|water|\bgas\b|recharge|\bbill\b|\bjio\b|airtel|bescom/i },
@@ -24,7 +24,7 @@ export interface Category { id: string; name: string; icon: IconName }
 export const categories = (): Category[] => Object.keys(CATEGORIES).map(category);
 export const category = (id: string): Category => { const c = Object.hasOwn(CATEGORIES, id) ? CATEGORIES[id] : CATEGORIES.other; return { id, name: c.name, icon: c.icon }; };
 
-const ORDER = ['cab', 'fuel', 'wifi', 'grocery', 'chai', 'food', 'rent', 'fun', 'gift', 'party', 'medical', 'shopping', 'travel', 'utilities'];
+const ORDER = ['cab', 'fuel', 'wifi', 'grocery', 'chai', 'food', 'rent', 'travel', 'fun', 'gift', 'party', 'medical', 'shopping', 'utilities'];
 /** A simple word match. The person can always change it. */
 export const guessCategory = (title: string): string => ORDER.find(id => CATEGORIES[id].words.test(title)) ?? 'other';
 

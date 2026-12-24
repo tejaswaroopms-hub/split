@@ -8,7 +8,7 @@ import { db } from '../db';
 import { invalid, notFound } from '../errors';
 import { changeId } from '../ids';
 import { cancelPayment, correctPayment, decidePayment, latestPayment, lockFor, recordPayment, whatCan } from '../paymentCore';
-import { canSeePayment, idFrom, readPayments } from '../read';
+import { canSeePayment, idFrom, readPayments, toBillLink } from '../read';
 import { get, post, put, type Route } from '../router';
 
 const PAGE = 30;
@@ -35,7 +35,7 @@ function checkPayment(p: PaymentInput): PaymentInput {
   return { ...p, note: p.note || undefined };
 }
 
-const cursor = z.tuple([z.string().max(10), z.string().max(40), z.uuid()]);
+const cursor = z.tuple([z.iso.date(), z.string().regex(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?[+-]\d\d(:?\d\d)?$/), z.uuid()]);
 function readCursor(s: string | null) {
   if (!s) return [null, null, null];
   try { return cursor.parse(JSON.parse(Buffer.from(s, 'base64url').toString())); } catch { throw invalid('Start the list again from the top', 'before'); }
@@ -61,18 +61,23 @@ async function list(me: string, q: URLSearchParams): Promise<Page<Payment>> {
   const page = rows.slice(0, PAGE);
   const last = page[PAGE - 1];
   return {
-    items: await readPayments(db, page.map(r => r.id)),
+    items: (await readPayments(db, page.map(r => r.id))).map(p => forEyes(p, me)),
     next: rows.length > PAGE ? Buffer.from(JSON.stringify([last.date, last.at, last.id])).toString('base64url') : undefined,
   };
 }
 
+/** Group members may see a payment in their group, but its UPI reference is only for the two people. */
+const forEyes = (p: Payment, me: string): Payment => (p.from === me || p.to === me ? p : { ...p, upiRef: undefined });
+
 async function detail(me: string, id: string): Promise<PaymentDetail> {
   if (!(await canSeePayment(db, me, id))) throw notFound();
   const payment = (await latestPayment(db, id))!;
-  const [history, can] = await Promise.all([db.q('select * from payment_history where payment_id = $1 order by at, id', [id]), whatCan(db, payment, me)]);
+  const [history, links, can] = await Promise.all([db.q('select * from payment_history where payment_id = $1 order by at, id', [id]),
+    db.q('select * from links where payment_id = $1 and created_by = $2 order by created_at desc', [id, me]), whatCan(db, payment, me)]);
+  const hide = (x: Partial<Payment> | null) => (x && payment.from !== me && payment.to !== me ? { ...x, upiRef: undefined } : x ?? undefined);
   return {
-    payment, can,
-    history: history.map(h => ({ id: h.id, by: h.by_person, what: h.what, reason: h.reason ?? undefined, before: h.before ?? undefined, after: h.after ?? undefined, at: +h.at })),
+    payment: forEyes(payment, me), can, links: links.map(toBillLink),
+    history: history.map(h => ({ id: h.id, by: h.by_person, what: h.what, reason: h.reason ?? undefined, before: hide(h.before), after: hide(h.after), at: +h.at })),
   };
 }
 

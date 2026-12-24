@@ -209,6 +209,8 @@ export interface Payment {
 export interface PaymentDetail {
   payment: Payment;
   history: { id: Id; by: Id; what: string; reason?: string; before?: Partial<Payment>; after?: Partial<Payment>; at: number }[];
+  /** Links you made for the receiver, newest first. */
+  links: BillLink[];
   can: { decide: boolean; correct: boolean; cancel: boolean };
 }
 export interface PaymentInput {
