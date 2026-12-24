@@ -1,0 +1,52 @@
+{
+  "name": "split",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx scripts/dev.ts",
+    "ocr": "node scripts/copy-ocr.mjs",
+    "types": "tsc --noEmit",
+    "build": "npm run ocr && vite build",
+    "migrate": "tsx db/migrate.ts",
+    "test": "node scripts/run.mjs vitest/vitest.mjs run",
+    "test:unit": "node scripts/run.mjs vitest/vitest.mjs run --project unit",
+    "test:server": "node scripts/run.mjs vitest/vitest.mjs run --project server",
+    "test:e2e": "node scripts/run.mjs @playwright/test/cli.js test",
+    "check": "tsx scripts/check.ts",
+    "testdb": "tsx scripts/testdb.ts"
+  },
+  "dependencies": {
+    "@fontsource/anek-latin": "^5.3.1",
+    "@fontsource/baloo-2": "^5.3.1",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.8",
+    "firebase": "^13.5.1",
+    "jose": "^6.3.1",
+    "motion": "^15.0.3",
+    "pg": "^8.23.1",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "embedded-postgres": "17.12.0-beta.19",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
