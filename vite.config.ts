@@ -58,7 +58,8 @@ let cached: Promise<unknown> | undefined;
 
 export default defineConfig({
   plugins: [react(), offline(), localApi()],
-  server: { port: 5173 },
+  // Database files change all the time. Watching them can freeze the local server.
+  server: { port: 5173, watch: { ignored: ['**/.local/**', '**/test-results/**'] } },
   preview: { port: 4173 },
   test: {
     projects: [

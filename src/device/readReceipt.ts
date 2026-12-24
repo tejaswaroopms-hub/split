@@ -3,9 +3,11 @@ import { toPaise } from '../../shared/money/format';
 import { readFacts, type ReceiptFacts } from '../../shared/receipt/parse';
 import { findRupeeAmounts } from '../../shared/receipt/rupee';
 
-/** Everything runs on the phone. The image is never sent anywhere. */
+/** Reading runs on the phone. The image only leaves it when the person saves a bill or payment with it. */
 
-const base = new URL('./ocr/', document.baseURI).href;
+const base = location.origin + '/ocr/';
+/** Give up after this long and let the person type. */
+const PATIENCE = 40_000;
 let ready: Promise<Worker> | null = null;
 
 function reader(): Promise<Worker> {
@@ -21,26 +23,68 @@ function reader(): Promise<Worker> {
 /** Start loading the reader early so the first receipt is quick. */
 export const warmUp = () => void reader().catch(() => {});
 
+/** Some phones only open a photo the older way. */
+async function open(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    const url = URL.createObjectURL(file);
+    const i = new Image();
+    i.src = url;
+    return i.decode().then(() => i).finally(() => URL.revokeObjectURL(url));
+  }
+}
+
 async function toCanvas(file: Blob, maxWidth: number, maxHeight: number) {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await open(file);
   const scale = Math.min(maxWidth / bitmap.width, maxHeight / bitmap.height, 1);
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bitmap.width * scale));
   c.height = Math.max(1, Math.round(bitmap.height * scale));
-  c.getContext('2d', { willReadFrequently: true })!.drawImage(bitmap, 0, 0, c.width, c.height);
-  bitmap.close();
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  // See-through parts would turn black.
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bitmap, 0, 0, c.width, c.height);
+  if ('close' in bitmap) bitmap.close();
   return c;
 }
 
-/** A smaller copy to keep, so receipts do not fill the phone. */
+/** Aim for about 200 kB, so the free storage holds thousands of receipts. */
+const SMALL = 220_000;
+/** A smaller copy to keep. Drawing it again also drops hidden details, such as where a photo was taken. */
 export async function shrink(file: Blob): Promise<Blob> {
-  const c = await toCanvas(file, 1200, 2600);
-  const out = await new Promise<Blob | null>(done => c.toBlob(done, 'image/jpeg', 0.82));
-  if (!out) throw new Error('This image could not be opened');
-  return out;
+  let out: Blob | null = null;
+  for (const [width, height, quality] of [[1200, 2600, 0.82], [1200, 2600, 0.65], [1080, 2300, 0.55], [900, 2000, 0.5], [720, 1600, 0.45], [540, 1200, 0.4]]) {
+    const c = await toCanvas(file, width, height);
+    out = await new Promise<Blob | null>(done => c.toBlob(done, 'image/jpeg', quality));
+    if (!out) throw new Error('This image could not be opened');
+    if (out.size <= SMALL) break;
+  }
+  return out!;
 }
 
-export async function readReceipt(file: Blob, extraText = ''): Promise<ReceiptFacts & { text: string }> {
+/** One at a time: the reader changes its settings half way. */
+let turn: Promise<unknown> = Promise.resolve();
+export function readReceipt(file: Blob, extraText = ''): Promise<ReceiptFacts & { text: string }> {
+  const mine = turn.then(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const late = new Promise<never>((_, no) => {
+      timer = setTimeout(() => {
+        // It is stuck. Start with a new one next time.
+        void ready?.then(w => w.terminate()).catch(() => {});
+        ready = null;
+        no(new Error('Reading took too long'));
+      }, PATIENCE);
+    });
+    return Promise.race([read(file, extraText), late]).finally(() => clearTimeout(timer));
+  });
+  turn = mine.catch(() => {});
+  return mine;
+}
+
+async function read(file: Blob, extraText: string): Promise<ReceiptFacts & { text: string }> {
   const [worker, canvas] = await Promise.all([reader(), toCanvas(file, 1080, 2600)]);
   const w = canvas.width;
   const h = canvas.height;

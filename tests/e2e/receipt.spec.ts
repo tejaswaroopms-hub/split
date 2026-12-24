@@ -125,7 +125,11 @@ test('choose a picture, correct it, and go on to a new bill', async ({ browser, 
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText('A UPI reference has 12 digits')).toBeVisible();
   await ref.fill('631812345671');
-  await page.getByLabel('Amount in rupees').fill('3600');
+  // Typed as a person does. fill() is too early for this field: it drops its commas when it gets the cursor.
+  await page.getByLabel('Amount in rupees').click();
+  await page.waitForTimeout(100);
+  await page.keyboard.type('3600');
+  await expect(page.getByLabel('Amount in rupees')).toHaveValue('3600');
   await page.getByLabel('Paid to').fill('Corner Café');
   await page.getByRole('radio', { name: /A new bill/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
