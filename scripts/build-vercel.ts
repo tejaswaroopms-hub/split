@@ -8,7 +8,7 @@ const out = '.vercel/output';
 const fn = `${out}/functions/api/index.func`;
 
 // Database changes go first. They only add things, so the version that is still online keeps working.
-if (process.env.VERCEL_ENV === 'production') {
+if (process.env.VERCEL_ENV === 'production' || process.env.SPLIT_MIGRATE === '1') {
   const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is missing in the Vercel settings');
   await migrate(url, console.log);
