@@ -190,7 +190,7 @@ export function MoneyInput({ label, value, percent, onChange, big, pinned, wrong
   const [typing, setTyping] = useState<string | null>(null);
   const shown = value ? groupTyped(fromPaise(value)) : '';
   return (
-    <label className={`mf num ${big ? 'big' : ''} ${pinned ? 'pin' : ''} ${wrong ? 'e' : ''} ${disabled ? 'd' : ''}`}>
+    <label className={`mf num ${big ? 'big' : ''} ${pinned ? 'pin' : ''} ${wrong ? 'e' : ''} ${disabled ? 'd' : ''} ${!big && shown.length > 9 ? 'long' : ''}`}>
       {!percent && <span aria-hidden="true">₹</span>}
       <input inputMode="decimal" autoComplete="off" autoFocus={autoFocus} aria-label={label} aria-invalid={wrong || undefined} disabled={disabled} placeholder="0" value={typing ?? shown}
         onFocus={e => { setTyping(value ? fromPaise(value) : ''); const el = e.target; setTimeout(() => el.select(), 0); }}

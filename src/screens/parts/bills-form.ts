@@ -161,7 +161,7 @@ export const differs = (a: BillInput, b: BillInput, image?: Blob) =>
 /* ---------- what was typed stays on this phone ---------- */
 
 /** One unfinished bill for each place it can start from, so one never replaces another. */
-export interface Kept { form: Form; me: Id; at: number; /** The bill as it was when editing began. */ was?: Bill }
+export interface Kept { form: Form; me: Id; at: number; /** The bill as it was when editing began. */ was?: Bill; /** Left to make a group: where it was typed, and the groups there were. */ from?: { place: string; groups: Id[] } }
 const KEEP = 30 * 86_400_000;
 const keyOf = (place: string) => 'typed|' + place;
 export async function readTyped(place: string, me: Id): Promise<Kept | undefined> {
@@ -169,4 +169,6 @@ export async function readTyped(place: string, me: Id): Promise<Kept | undefined
   return k && k.me === me && Date.now() - k.at < KEEP ? k : undefined;
 }
 export const keepTyped = (place: string, k: Kept) => idb.put('kv', keyOf(place), k).catch(() => {});
+/** The place for a bill that moves into a group being made right now. */
+export const CARRY = 'carry';
 export const dropTyped = (place: string) => idb.del('kv', keyOf(place)).catch(() => {});

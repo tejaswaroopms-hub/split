@@ -42,7 +42,7 @@ export function listed(names: string[], max = 3): string {
 
 /** What one person paid minus their share, in words. */
 export const Result = ({ v, you }: { v: Paise; you?: boolean }) => (
-  <span className={`num ${v > 0 ? 'tx-o' : v < 0 ? 'tx-w' : 'tx-m'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+  <span className={`num ${v > 0 ? 'tx-o' : v < 0 ? 'tx-w' : 'tx-m'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600, whiteSpace: 'nowrap' }}>
     <Icon n={v > 0 ? 'arrow-up-right' : v < 0 ? 'arrow-down-left' : 'check'} s={16} />{v > 0 ? `${you ? 'Get' : 'Gets'} ${rupees(v)}` : v < 0 ? `${you ? 'Owe' : 'Owes'} ${rupees(v)}` : 'Even'}
   </span>
 );
@@ -61,7 +61,7 @@ export function useLoudSave<I, O>(action: (input: I, t: Try) => Promise<O>) {
 
 /* ---------- receipt image ---------- */
 
-export function AddReceipt({ onImage, note = 'Take a photo or choose an image' }: { onImage: (b: Blob) => void; note?: string }) {
+export function AddReceipt({ onImage, note = 'Choose an image from this phone' }: { onImage: (b: Blob) => void; note?: string }) {
   const [busy, setBusy] = useState(false);
   const take = async (f: File) => {
     setBusy(true);

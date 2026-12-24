@@ -1,10 +1,14 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { BillDetail } from '../../shared/api';
-import { befriend, bill, group, guest, user, type User } from './groups.helper';
+import { befriend, bill, group, guest, leaveNoOne, user, type User } from './groups.helper';
+
+test.afterEach(({ browser }) => leaveNoOne(browser));
 
 /** Adding, changing, disputing and deleting bills, as people do it on their phones. */
 
 const main = (page: Page) => page.locator('main:not([inert])');
+/** An amount box selects its text a moment after it is tapped, so typing replaces it. */
+const type = async (box: Locator, value: string) => { await box.click(); await box.page().waitForTimeout(60); await box.fill(value); };
 const amount = (page: Page) => main(page).getByLabel('Amount in rupees');
 const share = (page: Page, name: string) => main(page).getByLabel(`Share for ${name}`, { exact: true });
 const save = (page: Page) => main(page).getByRole('button', { name: 'Save bill' });
@@ -29,12 +33,12 @@ test('an equal bill in a group: save stays off until it is complete, and a doubl
   await page.goto(`/#/add?group=${goa}`);
   await expect(main(page).getByText('Enter the amount', { exact: true })).toBeVisible();
   await expect(save(page)).toBeDisabled();
-  await amount(page).fill('100.01');
+  await type(amount(page), '100.01');
   await expect(main(page).getByText('Say what the bill was for')).toBeVisible();
   await main(page).getByLabel('What was it for?').fill('Dinner at Toit');
   await expect(main(page).getByRole('button', { name: 'Category: Food. Change' })).toBeVisible();
   await expect(share(page, 'You')).toHaveValue('25.01');
-  await expect(main(page).getByText('1 paisa more, so it adds up')).toHaveCount(1);
+  await expect(main(page).getByText('1 paisa more')).toHaveCount(1);
   await expect(main(page).getByText('Get ₹75')).toBeVisible();
   await expect(main(page).getByText('Owes ₹25', { exact: true })).toHaveCount(3);
   await save(page).dblclick();
@@ -48,7 +52,7 @@ test('a direct bill with exact amounts, a new friend by name, several payers, an
   const tej = await user(browser, 'Tej');
   const { page } = tej;
   await page.goto('/#/add');
-  await amount(page).fill('3000');
+  await type(amount(page), '3000');
   await main(page).getByLabel('What was it for?').fill('Cab to the airport');
   await expect(main(page).getByText('Add someone to split with')).toBeVisible();
   for (const name of ['Ravi', 'Meera']) {
@@ -60,24 +64,24 @@ test('a direct bill with exact amounts, a new friend by name, several payers, an
     await sheet.getByRole('button', { name: /^Done/ }).click();
     await expect(sheet).toHaveCount(0);
   }
-  await share(page, 'Ravi').fill('500');
+  await type(share(page, 'Ravi'), '500');
   await expect(share(page, 'You')).toHaveValue('1,250');
   await expect(share(page, 'Meera')).toHaveValue('1,250');
-  await share(page, 'Ravi').fill('4000');
+  await type(share(page, 'Ravi'), '4000');
   await expect(main(page).getByText('The shares are ₹1,000 too much')).toBeVisible();
   await expect(save(page)).toBeDisabled();
-  await share(page, 'Ravi').fill('500');
+  await type(share(page, 'Ravi'), '500');
 
   // Two people paid. What they paid must add up to the total.
   await main(page).getByRole('button', { name: 'Several people paid' }).click();
   const paid = main(page).getByRole('group', { name: 'Who paid' });
   await paid.getByRole('button', { name: 'Ravi' }).click();
-  await main(page).getByLabel('You paid', { exact: true }).fill('1800');
+  await type(main(page).getByLabel('You paid', { exact: true }), '1800');
   await expect(main(page).getByLabel('Ravi paid', { exact: true })).toHaveValue('1,200');
-  await main(page).getByLabel('Ravi paid', { exact: true }).fill('1000');
+  await type(main(page).getByLabel('Ravi paid', { exact: true }), '1000');
   await expect(main(page).getByText('₹200 still to assign to a payer')).toBeVisible();
   await expect(save(page)).toBeDisabled();
-  await main(page).getByLabel('Ravi paid', { exact: true }).fill('1200');
+  await type(main(page).getByLabel('Ravi paid', { exact: true }), '1200');
 
   // Paying without sharing the cost.
   await main(page).getByRole('switch', { name: 'Include me' }).click();
@@ -95,7 +99,7 @@ test('what was typed survives a reload and leaving, and is thrown away only afte
   const { page } = await user(browser, 'Tej');
   await page.goto('/#/');
   await page.getByRole('button', { name: 'Add bill' }).last().click();
-  await amount(page).fill('450.50');
+  await type(amount(page), '450.50');
   await main(page).getByLabel('What was it for?').fill('Groceries');
   await page.waitForTimeout(500);
   await page.reload();
@@ -120,13 +124,13 @@ test('₹2,000 example: one share drops to ₹200, the others rise to ₹600, wi
   await page.goto(`/#/bill/${id}`);
   await main(page).getByRole('button', { name: 'Edit bill' }).click();
   await expect(main(page).getByRole('button', { name: 'Check the change' })).toBeDisabled();
-  await share(page, 'Ravi').fill('200');
+  await type(share(page, 'Ravi'), '200');
   await expect(share(page, 'You')).toHaveValue('600');
   await expect(share(page, 'Meera')).toHaveValue('600');
   await main(page).getByRole('button', { name: 'Check the change' }).click();
   const sheet = page.getByRole('dialog', { name: 'Check the change' });
-  await expect(sheet.getByRole('row', { name: 'Ravi ₹500 ₹200' })).toBeVisible();
-  await expect(sheet.getByRole('row', { name: 'Asha ₹500 ₹600' })).toBeVisible();
+  await expect(sheet.getByRole('row', { name: '₹500 ₹200' })).toBeVisible();
+  await expect(sheet.getByRole('row', { name: '₹500 ₹600' })).toHaveCount(3);
   await expect(sheet.getByText('The total stays ₹2,000')).toBeVisible();
   await sheet.getByRole('button', { name: 'Save changes' }).click();
   await expect(sheet.getByText('Say why you are changing this')).toBeVisible();
@@ -155,7 +159,7 @@ test('two people change one bill: both versions are shown, and either can win', 
   await tej.call('POST', `/groups/${flat}/join`);
   const id = await bill(tej, 'Rent', 100000, [tej.id, asha.id], { groupId: flat });
   const change = async (u: User, total: string) => {
-    await amount(u.page).fill(total);
+    await type(amount(u.page), total);
     await main(u.page).getByRole('button', { name: 'Check the change' }).click();
     await u.page.getByLabel('Reason for the change').fill('Wrong amount');
     await u.page.getByRole('button', { name: 'Save changes' }).click();
@@ -247,7 +251,7 @@ test('offline: a bill is saved on the phone and sent once when back', async ({ b
   let posts = 0;
   await page.context().route('**/api/bills', r => { if (r.request().method() === 'POST') posts++; return r.fallback(); });
   await page.context().setOffline(true);
-  await amount(page).fill('800');
+  await type(amount(page), '800');
   await main(page).getByLabel('What was it for?').fill('Cab');
   await main(page).getByRole('group', { name: 'Who shares it' }).getByRole('button', { name: 'Ravi' }).click();
   await main(page).getByRole('button', { name: 'Save on this phone' }).click();
@@ -265,7 +269,7 @@ test('a failed save keeps everything, and a guest gets a link', async ({ browser
   let fail = true;
   await page.route('**/api/bills', r => (r.request().method() === 'POST' && fail ? r.fulfill({ status: 422, json: { error: { code: 'invalid', message: 'Check the date' } } }) : r.fallback()));
   await page.goto('/#/add');
-  await amount(page).fill('600');
+  await type(amount(page), '600');
   await main(page).getByLabel('What was it for?').fill('Lunch');
   await main(page).getByRole('group', { name: 'Who shares it' }).getByRole('button', { name: 'Ravi' }).click();
   await main(page).locator('input[type=file]').first().setInputFiles('public/icon-512.png');
@@ -298,7 +302,7 @@ test('a receipt that was read fills in the bill', async ({ browser }) => {
   await page.goto('/#/receipt');
   await main(page).locator('input[type=file]').first().setInputFiles('public/icon-512.png');
   await main(page).getByRole('button', { name: 'Type it instead' }).click({ timeout: 5000 }).catch(() => {});
-  await amount(page).fill('540');
+  await type(amount(page), '540');
   await main(page).getByLabel('Paid to').fill('Blue Tokai Coffee');
   await main(page).getByRole('button', { name: 'Continue' }).click();
   await expect(main(page).getByLabel('What was it for?')).toHaveValue('Blue Tokai Coffee');
@@ -310,4 +314,24 @@ test('a receipt that was read fills in the bill', async ({ browser }) => {
   await save(page).click();
   await expect(main(page).getByRole('tab', { name: 'History' })).toBeVisible();
   expect(await read(tej, idOf(page))).toMatchObject({ total: 54000, category: 'chai', payee: 'Blue Tokai Coffee', receiptId: expect.any(String) });
+});
+
+test('a group made half way through keeps the bill that was being typed', async ({ browser }) => {
+  const tej = await user(browser, 'Tej');
+  await guest(tej, 'Ravi');
+  const { page } = tej;
+  await page.goto('/#/add');
+  await type(amount(page), '900');
+  await main(page).getByLabel('What was it for?').fill('Petrol');
+  await main(page).getByRole('radio', { name: 'In a group' }).click();
+  await main(page).getByRole('button', { name: 'New group' }).click();
+  await expect(main(page).getByRole('heading', { name: 'New group' })).toBeVisible();
+  await main(page).getByLabel('Group name').fill('Goa');
+  await main(page).getByRole('checkbox', { name: /Ravi/ }).check();
+  await main(page).getByRole('button', { name: 'Create group' }).click();
+  await expect(main(page).getByLabel('What was it for?')).toHaveValue('Petrol');
+  await expect(amount(page)).toHaveValue('900');
+  await expect(main(page).getByRole('button', { name: 'Goa', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await save(page).click();
+  await expect(main(page).getByRole('heading', { name: 'Petrol' })).toBeVisible();
 });

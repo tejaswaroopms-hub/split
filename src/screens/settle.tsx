@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { PaymentDetail, PaymentInput, Snapshot } from '../../shared/api';
 import { fullDate, isoDate, niceDate, rupees, today } from '../../shared/money/format';
 import type { Paise } from '../../shared/money/types';
@@ -20,9 +20,12 @@ export default function Settle({ query }: ScreenProps) {
   const draft = useDraft();
   const fixId = query.get('correct');
   const q = useQuery<PaymentDetail>(fixId ? `/payments/${fixId}` : null);
+  // Correct the newest version, never a saved copy that is still being checked.
+  const [asked, setAsked] = useState(!fixId);
+  useEffect(() => { if (fixId) void q.reload().then(() => setAsked(true)); }, []);
   const title = fixId ? 'Correct payment' : 'Settle up';
   if (fixId && !q.data && q.error) return <><Bar title={title} /><div className="pad" style={{ margin: 'auto 0' }}><ErrorState error={q.error} onRetry={() => void q.reload()} /></div></>;
-  if (!snap || draft === undefined || (fixId && !q.data)) return <><Bar title={title} /><div className="pad" style={{ paddingTop: 12 }}><Skeleton n={5} /></div></>;
+  if (!snap || draft === undefined || !asked || (fixId && !q.data)) return <><Bar title={title} /><div className="pad" style={{ paddingTop: 12 }}><Skeleton n={5} /></div></>;
   if (q.data && !q.data.can.correct) return <><Bar title={title} /><div className="pad" style={{ margin: 'auto 0' }}><Empty icon="lock" title="You cannot correct this payment" text="Only the person who recorded it can, while it is pending or confirmed." action={<Btn size="md" onClick={() => go(`/payment/${fixId}`, { replace: true })}>Open the payment</Btn>} /></div></>;
   const receipt = !fixId && query.has('receipt') && draft?.use === 'repayment' ? draft : null;
   return <Form snap={snap} fix={q.data} receipt={receipt} waiting={!fixId && !receipt && draft?.use === 'repayment' ? draft : null} person={query.get('person')} scope={query.get('scope')} />;
@@ -75,7 +78,7 @@ function Form({ snap, fix: fixing, receipt, waiting, person, scope }: FormProps)
   const wrongWay = payee && who && plan.due > 0 && (payee.direction === 'received') !== (to === me);
   const said = `${n.first(from)} paid ${to === me ? 'you' : n.first(to)}`;
   const place = (s: string) => (s === 'direct' ? 'Direct bills' : n.group(s));
-  const words = (v: Paise) => (v === 0 ? 'Settled' : `${v > 0 === (from === me) ? 'You owe' : `${n.first(who)} owes you`} ${rupees(v)}`);
+  const words = (v: Paise) => (v === 0 ? 'Settled' : `${v > 0 === (from === me) ? 'You owe' : 'Owes you'} ${rupees(v)}`);
 
   const choose = (id: string) => { setWho(id); setPicked(null); setTyped(null); if (!receipt) setAmount(null); };
   const save = async () => {
@@ -115,7 +118,7 @@ function Form({ snap, fix: fixing, receipt, waiting, person, scope }: FormProps)
           <>
             <section className="stack s2" aria-labelledby="for">
               <h2 className="t4" id="for">What is it for?</h2>
-              <div className="lst">{all.map(s => <CheckRow key={s} lead={<span className="lead"><Icon n={s === 'direct' ? 'user' : groupType(snap.groups.find(g => g.id === s)?.type ?? 'other').icon} /></span>} label={place(s)} note={open[s] > 0 ? `You owe ${rupees(open[s])}` : `${n.first(who)} owes you ${rupees(open[s])}`} on={scopes.includes(s)}
+              <div className="lst">{all.map(s => <CheckRow key={s} lead={<span className="lead"><Icon n={s === 'direct' ? 'user' : groupType(snap.groups.find(g => g.id === s)?.type ?? 'other').icon} /></span>} label={place(s)} note={open[s] > 0 ? `You owe ${rupees(open[s])}` : `Owes you ${rupees(open[s])}`} on={scopes.includes(s)}
                 onChange={on => { setPicked(on ? [...scopes, s] : scopes.filter(x => x !== s)); setTyped(null); if (!receipt && !fix) setAmount(null); }} />)}</div>
             </section>
             <section className="stack s2">

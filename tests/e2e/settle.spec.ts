@@ -1,10 +1,14 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { PaymentDetail } from '../../shared/api';
-import { befriend, bill, group, guest, user, type User } from './groups.helper';
+import { befriend, bill, group, guest, leaveNoOne, user, type User } from './groups.helper';
+
+test.afterEach(({ browser }) => leaveNoOne(browser));
 
 /** Payments made elsewhere: recorded by one person, confirmed by the one who got the money. */
 
 const main = (page: Page) => page.locator('main:not([inert])');
+/** An amount box selects its text a moment after it is tapped, so typing replaces it. */
+const type = async (box: Locator, value: string) => { await box.click(); await box.page().waitForTimeout(60); await box.fill(value); };
 const amount = (page: Page) => main(page).getByLabel('Amount in rupees');
 const idOf = (page: Page) => page.url().match(/payment\/([0-9a-f-]{36})$/)![1];
 const read = async (u: User, id: string) => (await u.call<PaymentDetail>('GET', `/payments/${id}`)).payment;
@@ -34,10 +38,10 @@ test('Asha pays, and the balance changes only after Tej confirms', async ({ brow
   // Only the direct part, and never more than is owed.
   await main(a).getByRole('checkbox', { name: /Goa Trip/ }).uncheck();
   await expect(amount(a)).toHaveValue('800');
-  await amount(a).fill('900');
+  await type(amount(a), '900');
   await expect(main(a).getByText('You owe only ₹800 here').first()).toBeVisible();
   await expect(main(a).getByRole('button', { name: 'Record that you paid' })).toBeDisabled();
-  await amount(a).fill('300');
+  await type(amount(a), '300');
   await expect(main(a).getByText('Part payment. ₹500 is left')).toBeVisible();
   await expect(main(a).getByText('After: You owe ₹500')).toBeVisible();
   await main(a).getByRole('button', { name: 'Max ₹800' }).click();
@@ -66,12 +70,12 @@ test('part of several balances: the parts can be moved, and swiping works too', 
   const { tej, asha, goa } = await owing(browser);
   const a = asha.page;
   await a.goto(`/#/settle?person=${tej.id}`);
-  await amount(a).fill('900');
+  await type(amount(a), '900');
   const [direct, trip] = [main(a).getByLabel('Part for Direct bills'), main(a).getByLabel('Part for Goa Trip')];
   await expect(direct).toBeVisible();
-  await direct.fill('500');
+  await type(direct, '500');
   await expect(main(a).getByRole('button', { name: 'Record that you paid' })).toBeDisabled();
-  await trip.fill('400');
+  await type(trip, '400');
   await expect(main(a).getByText('Adds up')).toBeVisible();
   const knob = main(a).locator('.knob');
   await knob.scrollIntoViewIfNeeded();
@@ -95,7 +99,7 @@ test('not received changes nothing, and correcting asks again', async ({ browser
   await main(a).getByRole('button', { name: 'Record that you paid' }).click();
   await expect(main(a).getByText('Waiting for Tej to confirm')).toBeVisible();
   await main(a).getByRole('button', { name: 'Correct' }).click();
-  await amount(a).fill('700');
+  await type(amount(a), '700');
   await expect(main(a).getByText('Say why you are correcting it')).toBeVisible();
   await main(a).getByLabel('Reason for the correction').fill('Typed the wrong amount');
   await main(a).getByRole('button', { name: 'Save the correction' }).click();

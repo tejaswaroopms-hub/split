@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { Bill, BillDetail, BillInput, Group } from '../../shared/api';
 import { fullDate, niceDate, rupees } from '../../shared/money/format';
 import { billNets } from '../../shared/money/ledger';
@@ -10,7 +10,7 @@ import { billFields } from '../ui/billFields';
 import { categories, category, groupType, guessCategory } from '../ui/categories';
 import { ActionRow, Banner, Bar, Btn, ConflictSheet, count, D3, d3For, DateSheet, Empty, ErrorState, Field, haptic, Icon, MoneyInput, Problem, ReceiptRow, Segmented, Sheet, Skeleton, TextArea, TextField, Tiles, toast } from '../ui/kit';
 import { AddReceipt, changesOf, Face, Result, useNames } from './parts/bills-bits';
-import { blank, differs, dropTyped, fromBill, keepTyped, moveTo, readTyped, setPayers, setPeople, toInput, typePaid, typeShare, withReceipt, work, type Form, type Kept, type Sums } from './parts/bills-form';
+import { blank, CARRY, differs, dropTyped, fromBill, keepTyped, moveTo, readTyped, setPayers, setPeople, toInput, typePaid, typeShare, withReceipt, work, type Form, type Kept, type Sums } from './parts/bills-form';
 import { PeopleSheet, usePool } from './parts/bills-people';
 
 /** Add bill, Edit bill, and fixing a bill that still waits on this phone. */
@@ -39,7 +39,14 @@ function New({ query }: { query: URLSearchParams }) {
     if (from) fresh = withReceipt(fresh, from);
     else if (receipt) toast('That receipt is no longer on this phone', { icon: 'info' });
     const place = from ? `receipt ${from.at}` : group ? `group ${group.id}` : personId ? `person ${personId}` : 'new';
-    void readTyped(place, me).then(kept => {
+    void Promise.all([readTyped(place, me), readTyped(CARRY, me)]).then(([kept, carry]) => {
+      void dropTyped(CARRY);
+      if (group && carry?.from && !carry.from.groups.includes(group.id)) {
+        // Back from making this group: the bill, with its receipt, moves into it.
+        kept = { form: moveTo(carry.form, group, me), me, at: Date.now() };
+        void dropTyped(carry.from.place);
+        if (carry.from.place.startsWith('receipt')) void clearDraft();
+      }
       // A group or person may be gone since this was typed.
       const known = (p: string) => p === me || snap.people.some(x => x.id === p);
       if (kept) {
@@ -62,7 +69,10 @@ function Change({ id }: { id: string }) {
   const q = useQuery<BillDetail>(item ? null : `/bills/${id}`);
   const [start, setStart] = useState<{ place: string; fresh: Form; kept?: Kept; was?: Bill } | null>(null);
   const place = `edit ${id}`;
-  const fresh = !item && !q.loading ? q.data : undefined;
+  // Start from the newest version, never from a saved copy that is still being checked.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => { void q.reload().then(() => setAsked(true)); }, []);
+  const fresh = !item && asked && !q.loading ? q.data : undefined;
   useEffect(() => {
     if (start || !snap) return;
     if (item) return setStart({ place, fresh: fromBill(item.bill) });
@@ -99,6 +109,8 @@ function Edit({ mode, place, fresh, kept, was, id = '', image }: EditProps) {
   const save = mode === 'new' ? add : mode === 'edit' ? edit : fix;
   // What was typed is written to the phone a moment later, and once more when the screen closes.
   const now = useRef({ f, over: false });
+  /** Off to make a group for this bill, so nothing has to be said. */
+  const leaving = useRef(false);
   now.current.f = f;
   const dirty = text(f) !== text(fresh);
   // A receipt is worth keeping even before anything is typed.
@@ -114,13 +126,18 @@ function Edit({ mode, place, fresh, kept, was, id = '', image }: EditProps) {
     return () => {
       if (!worth()) return;
       if (text(now.current.f) !== text(fresh)) void keepTyped(place, { form: now.current.f, me, at: Date.now(), was });
-      toast('Your unfinished bill is kept on this phone', { icon: 'archive', action: 'Open', onAction: () => go(here) });
+      if (!leaving.current) toast('Your unfinished bill is kept on this phone', { icon: 'archive', action: 'Open', onAction: () => go(here) });
     };
   }, []);
   const done = () => { now.current.over = true; void dropTyped(place); if (place.startsWith('receipt')) void clearDraft(); };
   const out = () => back(mode === 'new' ? '/' : `/bill/${id}`);
   const discard = () => { done(); out(); };
   const leave = () => (worth() ? setSheet('leave') : discard());
+  const newGroup = async () => {
+    leaving.current = true;
+    await keepTyped(CARRY, { form: f, me, at: Date.now(), from: { place, groups: snap.groups.map(g => g.id) } });
+    go('/new-group?then=add');
+  };
   const input = () => toInput(f, sums);
 
   const submit = async (withoutImage = false) => {
@@ -167,7 +184,7 @@ function Edit({ mode, place, fresh, kept, was, id = '', image }: EditProps) {
         {mode === 'new' && !online && <Banner tone="pend" icon="wifi-off" title="You are offline">{keeps ? 'You can still save. The bill waits on this phone and is sent later.' : 'You can still save, but keep this tab open until you are online again.'}</Banner>}
         {mode === 'edit' && !online && <Banner tone="pend" icon="wifi-off" title="Editing needs a connection">What you type is kept until you are back online.</Banner>}
         <What f={f} up={up} />
-        <Where f={f} setF={setF} locked={mode !== 'new'} />
+        <Where f={f} setF={setF} locked={mode !== 'new'} onNewGroup={() => void newGroup()} />
         <Who f={f} setF={x => { setF(x); save.clear(); }} group={group} />
         <Paid f={f} setF={x => { setF(x); save.clear(); }} sums={sums} group={group} />
         <Split f={f} setF={x => { setF(x); save.clear(); }} sums={sums} was={was} />
@@ -222,7 +239,7 @@ function What({ f, up }: { f: Form; up: Up }) {
 /* ---------- direct or in a group ---------- */
 
 type SetF = (change: (f: Form) => Form) => void;
-function Where({ f, setF, locked }: { f: Form; setF: SetF; locked: boolean }) {
+function Where({ f, setF, locked, onNewGroup }: { f: Form; setF: SetF; locked: boolean; onNewGroup: () => void }) {
   const n = useNames();
   const snap = useSnapshot()!;
   const groups = snap.groups.filter(g => !g.archived && !g.deleted);
@@ -238,8 +255,8 @@ function Where({ f, setF, locked }: { f: Form; setF: SetF; locked: boolean }) {
       {f.place === 'group' && (groups.length ? (
         <div className="scroll-x" role="group" aria-label="Group">{groups.map(g => (
           <button key={g.id} type="button" className={`fc ${g.id === f.groupId ? 'on' : ''}`} aria-pressed={g.id === f.groupId} onClick={() => { haptic.pick(); if (g.id !== f.groupId) setF(x => moveTo(x, g, n.me)); }}><Icon n={groupType(g.type).icon} /><span className="cut" style={{ maxWidth: 200 }}>{g.name}</span></button>
-        ))}</div>
-      ) : <Empty icon="users" title="No groups yet" text="Make one for a trip or your home. This bill is kept while you do." action={<Btn kind="b3" size="md" icon="plus" onClick={() => go('/new-group')}>New group</Btn>} />)}
+        ))}<button type="button" className="fc" onClick={onNewGroup}><Icon n="plus" />New group</button></div>
+      ) : <Empty icon="users" title="No groups yet" text="Make one for a trip or your home. This bill is kept while you do." action={<Btn kind="b3" size="md" icon="plus" onClick={onNewGroup}>New group</Btn>} />)}
     </div>
   );
 }
@@ -332,14 +349,14 @@ function Split({ f, setF, sums, was }: { f: Form; setF: SetF; sums: Sums; was?: 
           return (
             <div key={id} className="li" style={{ flexWrap: 'wrap', rowGap: 6 }}>
               <Face id={id} />
-              <span className="tx"><b className="cut">{n.name(id)}</b>{before !== undefined && before !== sums.shares[id] && shares && <small className="num">Was {rupees(before)}</small>}{sums.rounded.includes(id) && <small>1 paisa more, so it adds up</small>}{!shares && <small>Does not share the cost</small>}</span>
+              <span className="tx"><b style={{ overflowWrap: 'anywhere' }}>{n.name(id)}</b>{before !== undefined && before !== sums.shares[id] && shares && <small className="num">Was {rupees(before)}</small>}{sums.rounded.includes(id) && <small>1 paisa more</small>}{!shares && <small>Does not share the cost</small>}</span>
               {shares && <MoneyInput label={`Share for ${n.name(id)}`} value={sums.shares[id] ?? 0} disabled={!f.total} pinned={f.method === 'exact' && f.fixed.includes(id)} wrong={sums.shareLeft < 0} onChange={v => setF(x => typeShare(x, sums.shares, id, v))} />}
-              {ready && <span className="mu row between" style={{ width: '100%', paddingLeft: 52 }}><span className="num">{paid(id) ? `Paid ${rupees(paid(id))}` : 'Did not pay'}</span><Result v={nets[id] ?? 0} you={id === n.me} /></span>}
+              {ready && <span className="mu row between wrap" style={{ width: '100%', paddingLeft: 52, rowGap: 2 }}><span className="num">{paid(id) ? `Paid ${rupees(paid(id))}` : 'Did not pay'}</span><Result v={nets[id] ?? 0} you={id === n.me} /></span>}
             </div>
           );
         })}
       </div>
-      {f.total > 0 && <p className={`mu num row s2 ${sums.shareLeft === 0 ? 'tx-o' : 'tx-w'}`} role="status"><Icon n={sums.shareLeft === 0 ? 'check-circle' : 'alert-circle'} s={18} />{sums.shareLeft === 0 ? `Shares add up to ${rupees(f.total)}` : sums.shareLeft > 0 ? `${rupees(sums.shareLeft)} still to share out` : `${rupees(sums.shareLeft)} too much`}</p>}
+      {f.total > 0 && <p className={`mu num row s2 ${sums.shareLeft === 0 ? 'tx-o' : 'tx-w'}`} role="status"><Icon n={sums.shareLeft === 0 ? 'check-circle' : 'alert-circle'} s={18} />{sums.shareLeft === 0 ? `Shares add up to ${rupees(f.total)}${sums.rounded.length ? '. The leftover paise are shown above' : ''}` : sums.shareLeft > 0 ? `${rupees(sums.shareLeft)} still to share out` : `${rupees(sums.shareLeft)} too much`}</p>}
     </section>
   );
 }
@@ -373,10 +390,10 @@ function Review({ was, next, image, reason, setReason, busy, error, onSave }: { 
       {rest.length > 0 && <ul className="stack s2 bm">{rest.map(r => <li key={r} className="num" style={{ overflowWrap: 'anywhere' }}>{r}</li>)}</ul>}
       {moved.length > 0 && (
         <table className="vs">
-          <thead><tr><th scope="col">Share</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <thead><tr><th scope="col">Share before</th><th scope="col">Share after</th></tr></thead>
           <tbody>{moved.map(id => (
-            <tr key={id}><td style={{ padding: '10px 8px' }}>{n.name(id)}</td>
-              {[was, next].map((b, i) => <td key={i} className="num" style={{ padding: '10px 8px' }}>{b.participants.includes(id) ? rupees(b.shares[id] ?? 0) : 'Not sharing'}{paid(was, id) !== paid(next, id) && <span className="mu" style={{ display: 'block' }}>Paid {rupees(paid(b, id))}</span>}</td>)}</tr>
+            <Fragment key={id}><tr><th scope="rowgroup" colSpan={2}>{n.name(id)}</th></tr><tr>
+              {[was, next].map((b, i) => <td key={i} className="num">{b.participants.includes(id) ? rupees(b.shares[id] ?? 0) : 'Not sharing'}{paid(was, id) !== paid(next, id) && <span className="mu" style={{ display: 'block' }}>Paid {rupees(paid(b, id))}</span>}</td>)}</tr></Fragment>
           ))}</tbody>
         </table>
       )}

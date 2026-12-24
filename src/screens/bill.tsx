@@ -60,7 +60,7 @@ function People({ b, answers }: { b: Bill; answers?: boolean }) {
             <Face id={id} />
             <span className="tx"><b className="cut">{n.name(id)}</b><small className="num">{paid ? `Paid ${rupees(paid)}` : 'Did not pay'}</small></span>
             <span className="rr"><b className="num">{b.participants.includes(id) ? rupees(b.shares[id] ?? 0) : 'No share'}</b>{b.participants.includes(id) && <small className="tx-m">share</small>}</span>
-            <span className="row between mu" style={{ width: '100%', paddingLeft: 52 }}><Result v={nets[id] ?? 0} you={id === n.me} />{answers && reply && <StatusChip reply={reply} />}</span>
+            <span className="row between wrap mu" style={{ width: '100%', paddingLeft: 52, rowGap: 6 }}><Result v={nets[id] ?? 0} you={id === n.me} />{answers && reply && <StatusChip reply={reply} />}</span>
           </div>
         );
       })}
@@ -93,6 +93,8 @@ function Saved({ d, tab: first }: { d: BillDetail; tab: string | null }) {
   const bring = async () => { if (await again.run({ id: b.id })) { haptic.success(); toast('Bill restored', { icon: 'check-circle' }); } else haptic.error(); };
   const undo = () => void restoreBill({ id: b.id }).then(() => toast('Bill restored', { icon: 'check-circle' }), e => toast(explain(e), { icon: 'alert-circle' }));
   const accept = async () => { if (await reply.run({ id: b.id, reply: 'accept', version: b.version })) { haptic.success(); toast('Accepted', { icon: 'check-circle' }); } else haptic.error(); };
+  // Go to the box for writing, which may be further down.
+  const talk = () => { setTab('talk'); setTimeout(() => document.querySelector<HTMLElement>('main:not([inert]) textarea')?.focus(), 60); };
   const start = (kind: 'dispute' | 'question') => { reply.clear(); setMenu(false); setAsk(kind); };
   return (
     <>
@@ -109,7 +111,7 @@ function Saved({ d, tab: first }: { d: BillDetail; tab: string | null }) {
             <div className="pair"><Btn kind="b3" size="md" onClick={() => start('question')}>Ask a question</Btn><Btn kind="b3" size="md" onClick={() => start('dispute')}>Dispute</Btn></div>
           </Rise>
         )}
-        {open.map(x => <Open key={x.id} d={d} item={x} keeper={keeper} onTalk={() => setTab('talk')} />)}
+        {open.map(x => <Open key={x.id} d={d} item={x} keeper={keeper} onTalk={talk} />)}
         <div className="stack s4">
           <Tabs id="bill" label="Parts of this bill" value={tab} onChange={setTab} options={[['people', 'People'], ['talk', d.comments.length ? `Comments (${d.comments.length})` : 'Comments'], ['history', 'History']]} />
           <m.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>

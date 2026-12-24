@@ -156,6 +156,7 @@ a { color: var(--link); }
 .fld.e { border-color: var(--owe); } .fld.sel { border-color: var(--primary); background: var(--container); }
 .fld input, .fld textarea { flex: 1; min-width: 0; width: 100%; border: 0; background: none; outline: none; padding: 0; height: 49px; }
 .fld textarea { height: 88px; padding: 13px 0; resize: none; line-height: 22px; }
+.fld input::-webkit-search-cancel-button { display: none; }
 .fld ::placeholder { color: var(--text2); opacity: 1; }
 .fld .ic { width: 20px; height: 20px; }
 .fld > button, .fld > .lk { min-width: 48px; min-height: 48px; margin-right: -12px; }
@@ -166,6 +167,7 @@ a { color: var(--link); }
 .mf input { width: 100%; min-width: 0; border: 0; background: none; outline: none; padding: 0; height: 45px; text-align: right; }
 .mf:focus-within { border-color: var(--focus); outline: 1.5px solid var(--focus); outline-offset: -3px; } .mf.pin { border-color: var(--primary); background: var(--container); } .mf.e { border-color: var(--owe); }
 .mf.big { width: 100%; min-height: 64px; border-radius: 16px; padding: 0 16px; font: 700 30px/38px var(--fd), sans-serif; gap: 6px; } .mf.big input { text-align: left; height: 60px; }
+.mf.long { width: 128px; padding: 0 10px; font-size: 14px; }
 .mf span { color: var(--text2); }
 
 .kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
