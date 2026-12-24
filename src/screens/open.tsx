@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LinkView } from '../../shared/api';
 import { fullDate, isoDate, rupees, stamp } from '../../shared/money/format';
 import { answerLink, linkReceiptUrl, openLink } from '../data/actions';
 import { useSave, type Save } from '../data/hooks';
 import { go, type ScreenProps } from '../nav';
-import { Amount, Avatar, Banner, Btn, Empty, ErrorState, haptic, Icon, MoneyInput, Problem, ReceiptRow, Segmented, Sheet, Skeleton, StatusChip, TextArea, toast } from '../ui/kit';
+import { Amount, Avatar, Banner, Btn, Empty, ErrorState, haptic, Icon, MoneyInput, Problem, ReceiptRow, Segmented, Sheet, Skeleton, StatusChip, TextArea } from '../ui/kit';
 import { copyText, useLoad } from './parts/profile-bits';
 import { Qr } from './parts/profile-qr';
 
@@ -22,6 +22,9 @@ const faceIn = (v: LinkView, id: string) => v.people.find(p => p.id === id) ?? {
 export default function Open({ id: code }: ScreenProps) {
   const q = useLoad(() => openLink(code), code);
   const save = useSave(answerLink);
+  const top = useRef<HTMLElement>(null);
+  /** What the last answer did. It is part of the page, because a message at the bottom would cover the buttons. */
+  const [done, setDone] = useState('');
   const { data: v, error, loading, reload } = q;
   useEffect(() => {
     // Someone may have changed the bill while this page was in the background.
@@ -32,18 +35,21 @@ export default function Open({ id: code }: ScreenProps) {
   // The bill moved while it was being read: show the new one, and why the answer was not taken.
   useEffect(() => { if (save.error && ['conflict', 'gone'].includes(save.error.code)) void reload(); }, [save.error]);
   const say: Part['say'] = async (a, said) => {
+    setDone('');
     const next = await save.run({ code, ...a });
     if (!next) { haptic.error(); return false; }
     q.put(next);
     haptic.success();
-    toast(said, { icon: 'check-circle' });
+    setDone(said);
+    top.current?.closest('main')?.scrollTo({ top: 0 });
     return true;
   };
   const gone = error && ['gone', 'not-found'].includes(error.code);
   const joined = gone && /on Split now/i.test(error.message);
   return (
     <>
-      <header className="row s2 pad" style={{ height: 56, flex: 'none' }}><span className="mark tiny edge" aria-hidden="true">s</span><b className="t4">split</b><span className="mu grow cut" style={{ textAlign: 'right' }}>Shared with a private link</span></header>
+      <header ref={top} className="row s2 pad" style={{ height: 56, flex: 'none' }}><span className="mark tiny edge" aria-hidden="true">s</span><b className="t4">split</b><span className="mu grow cut" style={{ textAlign: 'right' }}>Shared with a private link</span></header>
+      <div role="status" className="pad">{done && v && <div style={{ paddingBottom: 12 }}><Banner tone="owed" icon="check-circle" title={done} /></div>}</div>
       {v ? <>{error && !gone && <div className="pad" style={{ paddingBottom: 12 }}><Banner tone="info" icon="wifi-off" title="Not up to date">{error.message}</Banner></div>}{v.kind === 'payment' && v.payment ? <PaymentPart code={code} v={v} save={save} say={say} /> : v.bill ? <BillPart code={code} v={v} save={save} say={say} /> : null}</>
         : <div className="pad" style={{ margin: loading ? undefined : 'auto 0', paddingBlock: 16 }}>
           {loading ? <Skeleton kind="page" /> : gone
@@ -168,7 +174,7 @@ function Paid({ v, save, say, onDone }: Pick<Part, 'v' | 'save' | 'say'> & { onD
       <div className="stack s2"><span className="lb" style={{ margin: 0 }}>How?</span><Segmented id="how" label="How did you pay" value={how} onChange={setHow} options={[['upi', 'UPI'], ['cash', 'Cash']]} /></div>
       <p className="mu">This records a payment you made elsewhere. It stays pending until {name(to)} confirms it.</p>
       <Problem error={save.error} />
-      <Btn type="submit" wide busy={save.busy}>Tell {name(to).split(/\s+/)[0]}</Btn>
+      <Btn type="submit" wide busy={save.busy}>{amount > 0 ? `I paid ${rupees(amount)}` : 'Send'}</Btn>
     </form>
   );
 }

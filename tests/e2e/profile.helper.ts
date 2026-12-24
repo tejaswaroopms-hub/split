@@ -3,7 +3,13 @@ import { expect, request, type APIRequestContext, type Browser, type BrowserCont
 
 /** People made straight through the API, so each journey starts where it matters. Works on the shared and on the built app. */
 let n = 0;
-export const email = (name: string) => `profile-${name.toLowerCase().replace(/\W/g, '')}-${Date.now().toString(36)}-${process.pid}-${n++}@example.com`;
+const mine: string[] = [];
+export const email = (name: string) => { const e = `profile-${name.toLowerCase().replace(/\W/g, '')}-${Date.now().toString(36)}-${process.pid}-${n++}@example.com`; mine.push(e); return e; };
+/** Split has room for 100 people. Call after the last test of a file, so its people do not fill the shared app. */
+export async function leaveNoOne(base: string) {
+  const o = mine.length ? await theOwner(base) : undefined;
+  for (const address of mine.splice(0)) await o!.send('post', '/access', { email: address, status: 'refused' });
+}
 export const uuid = () => crypto.randomUUID();
 
 export class Someone {

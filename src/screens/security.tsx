@@ -111,12 +111,12 @@ export function LockGate({ children }: { children: ReactNode }) {
     // The account left this phone, or the browser cleared its storage: there is no PIN to ask for.
     if (free && !on) setLockOn(false);
   }, [free, on]);
-  // Sheets and dialogs live outside the pages, so they are hidden too.
+  // Sheets, dialogs and messages live outside the pages, so they are hidden too.
   useEffect(() => {
-    const over = document.getElementById('over');
-    if (!over || free) return;
-    over.style.display = 'none';
-    return () => { over.style.display = ''; };
+    if (free) return;
+    const out = [...document.querySelectorAll<HTMLElement>('#over, .toasts')];
+    out.forEach(o => { o.style.display = 'none'; });
+    return () => out.forEach(o => { o.style.display = ''; });
   }, [free]);
   return (
     <>
@@ -154,8 +154,9 @@ function LockScreen() {
             <div className="stack s2" style={{ justifyItems: 'center' }}><span className="mark edge" aria-hidden="true">s</span><h1 className="t2">Split is locked</h1></div>
             <PinPad title="Type your PIN" until={until} onPin={checkPin} alone />
             <div className="stack s2">
-              {biometric && <Btn kind="b3" wide icon="fingerprint" onClick={async () => { if (!(await tryBiometric())) toast('That was not recognised. Use your PIN', { icon: 'alert-circle' }); }}>Use fingerprint or face</Btn>}
-              <Btn kind="" wide onClick={async () => { setUnsent(await unsentBills()); setForgot(true); }}>Forgot PIN</Btn>
+              <Problem error={error} />
+              {biometric && <Btn kind="b3" wide icon="fingerprint" onClick={async () => { setError(''); if (!(await tryBiometric())) setError('That was not recognised. Use your PIN'); }}>Use fingerprint or face</Btn>}
+              <Btn kind="" wide onClick={async () => { setError(''); setUnsent(await unsentBills()); setForgot(true); }}>Forgot PIN</Btn>
             </div>
           </>
         )}

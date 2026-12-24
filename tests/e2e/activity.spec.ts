@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { befriend, bill, clean, email, fits, person, theOwner, uuid } from './profile.helper';
+import { befriend, bill, clean, email, fits, person, theOwner, uuid, leaveNoOne } from './profile.helper';
+
+test.afterAll(({ baseURL }) => leaveNoOne(baseURL!));
 
 test('answers from Activity: accept a bill, confirm a payment, join a group', async ({ browser, baseURL }) => {
   const [tej, asha] = [await person(baseURL!, 'Tej'), await person(baseURL!, 'Asha')];
