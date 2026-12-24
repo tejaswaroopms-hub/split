@@ -20,6 +20,7 @@ export default function Privacy() {
         </Part>
         <Part icon="users" title="Google contacts">
           <p className="bm">Only if you ask for it. Your contacts are read once and stay on your phone. To find friends who use Split, only scrambled codes of their emails are sent. We compare them and do not keep them.</p>
+          <p className="bm">If you add a friend with their email, we keep only a scrambled code of it. It connects them to your bills when they join.</p>
         </Part>
         <Part icon="image" title="Receipt images">
           <p className="bm">Your phone reads the text itself. The image is stored privately, and only people on that bill can open it.</p>

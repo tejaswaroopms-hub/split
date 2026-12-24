@@ -67,6 +67,16 @@ const LockGate = lazy(() => import('./screens/security').then(s => ({ default: s
 function report(where: string) {
   void fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'crash', data: { where } }), keepalive: true }).catch(() => {});
 }
+// Mistakes in buttons and in work that goes on behind the screen. A few are enough to find the cause.
+let told = 0;
+const outside = (e: unknown) => {
+  // A lost connection or an answer the app already explains is not a crash.
+  if (told >= 3 || !(e instanceof Error) || 'code' in e || /fetch|network|load failed|dynamically imported|preload|module script/i.test(e.message)) return;
+  told++;
+  report('outside');
+};
+window.addEventListener('error', e => outside(e.error));
+window.addEventListener('unhandledrejection', e => outside(e.reason));
 const NotOpened = ({ again }: { again: () => void }) => <div className="pad" style={{ margin: 'auto', paddingBlock: 40 }}><ErrorState title="This page did not open" text={navigator.onLine ? 'Your bills are safe. Open it again.' : "You're offline and this page is not saved on your phone yet."} onRetry={again} /></div>;
 class Guard extends Component<{ where: string; children: ReactNode; whole?: boolean }, { broken: boolean }> {
   state = { broken: false };

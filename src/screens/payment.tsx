@@ -41,7 +41,9 @@ function Shown({ d }: { d: PaymentDetail }) {
   const make = useSave(makePaymentLink);
   const receipt = useReceipt(p.receiptId);
   const [from, to] = [n.name(p.from), p.to === n.me ? 'you' : n.name(p.to)];
-  const guest = p.status === 'pending' && p.from === n.me && n.of(p.to).kind === 'guest';
+  // The payer waits, and so does the owner of a group who wrote it down for two friends.
+  const asking = p.status === 'pending' && p.to !== n.me && (p.from === n.me || p.recordedBy === n.me);
+  const guest = asking && n.of(p.to).kind === 'guest';
   const why = d.history.findLast(h => h.what === p.status)?.reason;
   const where = (s: string) => (s === 'direct' ? 'Direct bills' : n.group(s));
   return (
@@ -61,12 +63,12 @@ function Shown({ d }: { d: PaymentDetail }) {
             <Btn kind="b4" size="md" wide disabled={!online} onClick={() => setStop('reject')}>Not received</Btn>
           </Rise>
         )}
-        {p.status === 'pending' && p.from === n.me && (
+        {asking && (
           <div className="stack">
-            <Banner tone="pend" icon="clock" title={`Waiting for ${n.first(p.to)} to confirm`}>{guest ? 'They do not use Split. Send them a link to confirm.' : 'They were told. Your balance changes after that.'}</Banner>
+            <Banner tone="pend" icon="clock" title={`Waiting for ${n.first(p.to)} to confirm`}>{guest ? 'They do not use Split. Send them a link to confirm.' : 'They were told. The balance changes after that.'}</Banner>
             {guest && <div className="lst"><GuestLink id={p.to} link={d.links[0]} can={online} error={make.error} make={async () => {
               const out = await make.run({ paymentId: p.id });
-              return out && { url: out.url, text: `I recorded a payment to you in Split. Please check that you got it:` };
+              return out && { url: out.url, text: p.from === n.me ? 'I recorded a payment to you in Split. Please check that you got it:' : `I recorded in Split that ${n.name(p.from)} paid you. Please check that you got it:` };
             }} /></div>}
           </div>
         )}

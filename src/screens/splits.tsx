@@ -6,7 +6,7 @@ import { restoreGroup } from '../data/actions';
 import { useSave, useSnapshot } from '../data/hooks';
 import { go, type ScreenProps } from '../nav';
 import { groupType } from '../ui/categories';
-import { Btn, Chip, count, Empty, haptic, Icon, Problem, Rise, Segmented, Skeleton, toast } from '../ui/kit';
+import { Btn, Chip, count, Empty, haptic, Icon, Problem, Rise, Segmented, Skeleton, SwipeRow, toast } from '../ui/kit';
 import { AddFriendSheet, bookOf, GroupRow, InviteSheet, isHere, keepTab, PersonRow } from './parts/groups-bits';
 
 export default function Splits({ query }: ScreenProps) {
@@ -82,7 +82,11 @@ function People({ s, onAdd, onInvite }: { s: Snapshot; onAdd: () => void; onInvi
     <Rise className="stack s4">
       <h2 className="sr">People</h2>
       {(t.owed > 0 || t.owe > 0) && <div className="row s2 wrap"><Chip tone="owed" icon="arrow-up-right"><span className="num">You are owed {rupees(t.owed)}</span></Chip><Chip tone="owe" icon="arrow-down-left"><span className="num">You owe {rupees(t.owe)}</span></Chip></div>}
-      <div className="lst">{people.map(({ p, v }) => <PersonRow key={p.id} p={p} v={v} note={p.blocked ? 'Blocked' : p.kind === 'deleted' ? 'Account deleted' : `${p.kind === 'user' ? 'On Split' : 'Added by name'} · ${note(p.id)}`} />)}</div>
+      <div className="lst">{people.map(({ p, v }) => {
+        const row = <PersonRow key={p.id} p={p} v={v} note={p.blocked ? 'Blocked' : p.kind === 'deleted' ? 'Account deleted' : `${p.kind === 'user' ? 'On Split' : 'Added by name'} · ${note(p.id)}`} />;
+        const actions = [...(v ? [{ label: 'Settle', icon: 'wallet' as const, onClick: () => go('/settle?person=' + p.id) }] : []), ...(p.kind !== 'deleted' && !p.blocked ? [{ label: 'Add bill', icon: 'plus' as const, onClick: () => go('/add?person=' + p.id) }] : [])];
+        return actions.length ? <SwipeRow key={p.id} name={p.name} actions={actions}>{row}</SwipeRow> : row;
+      })}</div>
       <div className="stack s2"><Btn kind="b3" size="md" wide icon="users" onClick={() => go('/contacts')}>Find in Google contacts</Btn><Btn kind="b3" size="md" wide icon="link" onClick={onInvite}>Invite with a link</Btn></div>
     </Rise>
   );

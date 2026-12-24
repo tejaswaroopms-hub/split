@@ -78,6 +78,8 @@ async function create(tx: Tx, id: string, b: BillInput): Promise<Bill> {
 
   const can = await withAccounts(tx, [...new Set([...everyone, ...here])]);
   for (const to of everyone) if (can.has(to)) tx.note({ to, kind: 'bill-added', needsAction: true, billId: id, groupId: b.groupId ?? undefined, data: { title: b.title, total: b.total, share: b.shares[to] ?? 0 } });
+  // The rest of the group can read about it too, but their phones stay silent: it does not change what they owe.
+  for (const to of here) if (can.has(to) && !everyone.includes(to)) tx.note({ to, kind: 'bill-added', quiet: true, billId: id, groupId: b.groupId ?? undefined, data: { title: b.title, total: b.total, watching: 1 } });
   tx.touch(can, 'bill', id);
   return forEyes(await latest(tx, id), tx.by);
 }

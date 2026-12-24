@@ -103,7 +103,9 @@ function Plan({ s, g, q, a }: { s: Snapshot; g: Group; q: Query<Answer>; a: Answ
 
 /** One list of who pays whom. Lines with you come first. Only today's payments can be settled. */
 function Side({ title, list, g, settle, strong }: { title: string; list: Transfer[]; g: Group; settle?: boolean; strong?: boolean }) {
-  const { me, name } = useWho();
+  const { me, name, face } = useWho();
+  // Two friends without the app cannot record a payment themselves, so the owner of the group can.
+  const forThem = (t: Transfer) => g.ownerId === me && [t.from, t.to].every(id => face(id).kind === 'guest');
   const mine = (t: Transfer) => t.from === me || t.to === me;
   const other = (t: Transfer) => (t.from === me ? t.to : t.from);
   return (
@@ -114,6 +116,7 @@ function Side({ title, list, g, settle, strong }: { title: string; list: Transfe
           <div className="bm" style={{ overflowWrap: 'anywhere' }}>{name(t.from)} {t.from === me ? 'pay' : 'pays'} {t.to === me ? 'you' : name(t.to)}</div>
           <b className="num bl">{rupees(t.amount)}</b>
           {settle && mine(t) && <div><button type="button" className="lk" aria-label={`Settle with ${name(other(t))}`} onClick={() => go(`/settle?person=${other(t)}&scope=${g.id}`)}>Settle<Icon n="chevron" s={18} /></button></div>}
+          {settle && forThem(t) && <div><button type="button" className="lk" aria-label={`Record that ${name(t.from)} paid ${name(t.to)}`} onClick={() => go(`/settle?payer=${t.from}&person=${t.to}&scope=${g.id}`)}>Record<Icon n="chevron" s={18} /></button></div>}
         </li>
       ))}</ul>
     </section>

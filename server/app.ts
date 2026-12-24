@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import { config } from './config';
 import { db } from './db';
 import { Fail, notFound } from './errors';
@@ -18,6 +19,15 @@ import { routes as simplify } from './routes/simplify';
 import { routes as sync } from './routes/sync';
 
 export const routes: Route[] = [...auth, ...me, ...people, ...sync, ...groups, ...simplify, ...bills, ...payments, ...receipts, ...links, ...activity, ...events, ...jobs];
+
+/** An answer that takes longer than this is written down, with the address pattern only. */
+const SLOW = 2000;
+/** Never stops or delays the answer when it does not work. */
+function record(name: string, data: Record<string, unknown>) {
+  const job = db.q('insert into app_events (name, data) values ($1, $2)', [name, data]).then(() => {}, () => {});
+  if (config.onVercel) waitUntil(job);
+  return job;
+}
 
 const json = (body: unknown, status: number, headers: Headers) => {
   headers.set('content-type', 'application/json; charset=utf-8');
@@ -71,7 +81,10 @@ export async function handle(req: Request): Promise<Response> {
       if (!r.success) throw new Fail('invalid', r.error.issues[0].message, { field: r.error.issues[0].path.join('.') });
       body = r.data;
     }
+    const start = Date.now();
     const out = await route.run(ctx, body);
+    // The nightly job is always slow.
+    if (Date.now() - start > SLOW && !route.path.startsWith('/jobs')) record('slow', { route: route.path, ms: Date.now() - start });
     if (out instanceof Response) {
       headers.forEach((v, k) => { if (!out.headers.has(k)) out.headers.append(k, v); });
       return out;
@@ -83,7 +96,7 @@ export async function handle(req: Request): Promise<Response> {
     // Never the error text: it could hold a name or an amount.
     console.error('failed', req.method, route?.path ?? 'unknown', code ?? (e as Error).name);
     if (!config.onVercel) console.error(e);
-    if (counted && req.method !== 'GET') await db.q('insert into app_events (name, data) values ($1, $2)', ['save-failed', { route: route?.path ?? null, code: code ?? null }]).catch(() => {});
+    if (counted) await record(req.method === 'GET' ? 'load-failed' : 'save-failed', { route: route?.path ?? null, code: code ?? null });
     return json(new Fail('server', 'Something went wrong. Nothing was saved, so you can try again').toJSON(), 500, headers);
   }
 }

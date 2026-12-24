@@ -123,7 +123,10 @@ export function work(f: Form, me: Id): Sums {
     shares = kept || filled.values;
     shareLeft = total - sumOf(shares);
     const free = people.filter(p => !f.fixed.includes(p));
-    if (!kept && free.length > 1) rounded = free.filter(p => shares[p] > Math.min(...free.map(x => shares[x])));
+    // How much each share moved. The ones that moved by a paisa more than the others got the leftover.
+    const by = (p: Id) => (kept ? shares[p] - (f.base![p] ?? 0) : shares[p]);
+    const least = Math.min(...free.map(by));
+    if (free.length > 1) rounded = free.filter(p => by(p) - least === 1);
   }
 
   const everyone = new Set([...people, ...f.payers]);

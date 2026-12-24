@@ -64,7 +64,7 @@ function GroupOf({ s, g, start }: { s: Snapshot; g: GroupT; start: string | null
 
         <div className="stack s4">
           <Tabs id="group" label="Group" value={tab} onChange={pick} options={TABS} />
-          <Rise key={tab}>{tab === 'bills' ? <Bills g={g} quiet={closed || invited} /> : tab === 'members' ? <Members s={s} g={g} owner={owner} /> : tab === 'spending' ? <Spending g={g} /> : <Payments g={g} />}</Rise>
+          <Rise key={tab}>{tab === 'bills' ? <Bills g={g} quiet={closed || invited} /> : tab === 'members' ? <Members s={s} g={g} owner={owner} /> : tab === 'spending' ? <Spending g={g} quiet={closed || invited} /> : <Payments g={g} quiet={closed || invited} />}</Rise>
         </div>
       </div>
       <GroupMenu s={s} g={g} owner={owner} open={open} setOpen={setOpen} onMembers={() => { setOpen(''); pick('members'); }} />
@@ -109,19 +109,19 @@ function Bills({ g, quiet }: { g: GroupT; /** Archived, deleted or not joined ye
     empty={<Empty art="bill" title="No bills yet" text={quiet ? 'Nothing has been added to this group.' : 'Add the first one, or start from a UPI receipt.'} action={!quiet && <Btn kind="b3" size="md" icon="scan" onClick={() => go('/receipt?group=' + g.id)}>Start from a receipt</Btn>} />} />;
 }
 
-function Payments({ g }: { g: GroupT }) {
+function Payments({ g, quiet }: { g: GroupT; quiet: boolean }) {
   const q = usePages<Payment>(`/payments?group=${g.id}`);
-  return <MonthList q={q} older="Show older payments" row={p => <PaymentRow p={p} scope={g.id} />} empty={<Empty icon="wallet" title="No payments yet" text="When someone pays another member back, it shows here." />} />;
+  return <MonthList q={q} older="Show older payments" row={p => <PaymentRow p={p} scope={g.id} />} empty={<Empty icon="wallet" title="No payments yet" text="When someone pays another member back, it shows here." action={!quiet && <Btn kind="b3" size="md" icon="split" onClick={() => go(`/group/${g.id}/simplify`)}>See who pays whom</Btn>} />} />;
 }
 
 /** Adds up every bill of the group, so it first loads all of them. Payments are never spending. */
-function Spending({ g }: { g: GroupT }) {
+function Spending({ g, quiet }: { g: GroupT; quiet: boolean }) {
   const q = usePages<Bill>(billsPath(g));
   useEffect(() => { if (q.more && !q.loading && !q.error) void q.loadMore(); }, [q]);
   if (q.error) return <ErrorState error={q.error} busy={q.loading} onRetry={() => void q.reload()} />;
   if (q.more || (q.loading && !q.items.length)) return <Skeleton kind="text" n={5} />;
   const bills = q.items.filter(b => b.status === 'active');
-  if (!bills.length) return <Empty icon="pie" title="Nothing spent yet" text="Bills in this group are added up here." />;
+  if (!bills.length) return <Empty icon="pie" title="Nothing spent yet" text="Bills in this group are added up here." action={!quiet && <Btn kind="b3" size="md" icon="plus" onClick={() => go('/add?group=' + g.id)}>Add a bill</Btn>} />;
   const total = sum(bills.map(b => b.total));
   const items = [...new Set(bills.map(b => b.category))].map(id => {
     const own = bills.filter(b => b.category === id);

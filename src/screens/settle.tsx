@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import type { PaymentDetail, PaymentInput, Snapshot } from '../../shared/api';
+import type { Page, Payment, PaymentDetail, PaymentInput, Snapshot, Transfer } from '../../shared/api';
 import { fullDate, isoDate, niceDate, rupees, today } from '../../shared/money/format';
+import { sum } from '../../shared/money/split';
 import type { Paise } from '../../shared/money/types';
 import { correctPayment, recordPayment } from '../data/actions';
 import { uploadImage } from '../data/outbox';
@@ -27,6 +28,8 @@ export default function Settle({ query }: ScreenProps) {
   if (fixId && !q.data && q.error) return <><Bar title={title} /><div className="pad" style={{ margin: 'auto 0' }}><ErrorState error={q.error} onRetry={() => void q.reload()} /></div></>;
   if (!snap || draft === undefined || !asked || (fixId && !q.data)) return <><Bar title={title} /><div className="pad" style={{ paddingTop: 12 }}><Skeleton n={5} /></div></>;
   if (q.data && !q.data.can.correct) return <><Bar title={title} /><div className="pad" style={{ margin: 'auto 0' }}><Empty icon="lock" title="You cannot correct this payment" text="Only the person who recorded it can, while it is pending or confirmed." action={<Btn size="md" onClick={() => go(`/payment/${fixId}`, { replace: true })}>Open the payment</Btn>} /></div></>;
+  const [payer, person, scope] = ['payer', 'person', 'scope'].map(k => query.get(k));
+  if (payer && person && scope) return <Between snap={snap} from={payer} to={person} scope={scope} />;
   const receipt = !fixId && query.has('receipt') && draft?.use === 'repayment' ? draft : null;
   return <Form snap={snap} fix={q.data} receipt={receipt} waiting={!fixId && !receipt && draft?.use === 'repayment' ? draft : null} person={query.get('person')} scope={query.get('scope')} />;
 }
@@ -166,6 +169,72 @@ function Form({ snap, fix: fixing, receipt, waiting, person, scope }: FormProps)
         <div className="foot">
           {problem && <p className="mu ctr num" role="status">{problem}</p>}
           <SwipeConfirm label={problem ? 'Not ready yet' : fix ? `Swipe to correct to ${rupees(amount)}` : `Swipe to record ${rupees(amount)}`} tapLabel={fix ? 'Save the correction' : `Record that ${from === me ? 'you' : n.first(from)} paid`} disabled={!!problem} onDone={save} />
+        </div>
+      )}
+      <DateSheet open={cal} value={date} onPick={d => setDate(d > isoDate(new Date()) ? today() : d)} onClose={() => setCal(false)} />
+    </>
+  );
+}
+
+/** The owner of a group writes down a payment between two friends who are not on Split. The one who got the money confirms it with a link. */
+function Between({ snap, from, to, scope }: { snap: Snapshot; from: string; to: string; scope: string }) {
+  const n = useNames();
+  const { online } = useSync();
+  const q = useQuery<{ now: Transfer[] }>(`/groups/${scope}/simplify`);
+  const waits = useQuery<Page<Payment>>(`/payments?group=${scope}`);
+  const [typed, setAmount] = useState<Paise | null>(null);
+  const [method, setMethod] = useState<'upi' | 'cash'>('cash');
+  const [date, setDate] = useState(today());
+  const [note, setNote] = useState('');
+  const [cal, setCal] = useState(false);
+  const record = useLoudSave(recordPayment);
+  if (!q.data || !waits.data) return <><Bar title="Record a payment" /><div className="pad" style={{ paddingTop: 12 }}>{q.error || waits.error ? <ErrorState error={q.error ?? waits.error} onRetry={() => { void q.reload(); void waits.reload(); }} /> : <Skeleton n={4} />}</div></>;
+  const waiting = waits.data.items.filter(p => p.status === 'pending' && p.from === from && p.to === to);
+  const owed = q.data.now.find(t => t.from === from && t.to === to)?.amount ?? 0;
+  const due = Math.max(0, sum([owed, ...waiting.map(p => -p.amount)]));
+  const amount = typed ?? due;
+  const problem = !amount ? 'Enter the amount' : amount > due ? `${n.first(from)} owes only ${rupees(due)} here` : !online ? 'Recording a payment needs a connection' : undefined;
+  const group = snap.groups.find(g => g.id === scope);
+  const save = async () => {
+    if (problem) throw { code: 'invalid', message: problem };
+    const out = await record.loud({ payment: { from, to, amount, method, date, allocations: [{ scope, amount }], ...(note.trim() ? { note: note.trim() } : {}) } });
+    toast('Recorded. Now send the link', { icon: 'check-circle' });
+    go(`/payment/${out.payment.id}`, { replace: true });
+  };
+  return (
+    <>
+      <Bar title="Record a payment" />
+      <div className="pad stack s6" style={{ paddingBlock: '8px 12px' }}>
+        <Rise className="hero wash">
+          <p className="l ctr">Record a payment made elsewhere</p>
+          <div className="pays">
+            <span className="who"><Face id={from} size="l" /><span className="cut">{n.first(from)}</span></span>
+            <span className="mid" style={{ color: 'inherit' }}><Icon n="arrow-right" /><span>paid</span></span>
+            <span className="who"><Face id={to} size="l" /><span className="cut">{n.first(to)}</span></span>
+          </div>
+          {group && <p className="l ctr" style={{ overflowWrap: 'anywhere' }}>{group.name}</p>}
+        </Rise>
+        {waiting.length > 0 && <Banner tone="pend" icon="clock" title="A payment is already waiting" action={<Btn kind="" size="sm" onClick={() => go(`/payment/${waiting[0].id}`)}>Open</Btn>}>{rupees(sum(waiting.map(p => p.amount)))} is not confirmed yet.</Banner>}
+        {due ? (
+          <>
+            <Banner tone="info" icon="info" title="They are not on Split">You own the group, so you can write this down for them. It counts after {n.first(to)} confirms with a link.</Banner>
+            <section className="stack s2">
+              <h2 className="t4">Amount</h2>
+              <MoneyInput big label="Amount in rupees" value={amount} wrong={amount > due} onChange={setAmount} />
+              <p className="mu num" role="status">{amount === due ? 'This settles it in full' : `${n.first(from)} owes ${rupees(due)} here`}</p>
+            </section>
+            <section className="stack s4">
+              <div className="stack s2"><h2 className="t4">How was it paid?</h2><Segmented id="pay" label="How was it paid?" value={method} options={[['upi', 'UPI'], ['cash', 'Cash']]} onChange={setMethod} /></div>
+              <div><span className="lb" aria-hidden="true">Date paid</span><button type="button" className="fld" aria-label={`Date paid: ${fullDate(date)}. Change`} onClick={() => setCal(true)}><span>{niceDate(date)}</span><Icon n="calendar" /></button></div>
+              <TextField label="Note (optional)" value={note} maxLength={500} autoComplete="off" placeholder="Paid at dinner" onChange={setNote} />
+            </section>
+          </>
+        ) : <Empty art="done" title="Nothing to settle" text={waiting.length ? 'Everything between them is waiting to be confirmed.' : 'They are settled up here.'} action={<Btn kind="b3" size="md" onClick={() => go('/group/' + scope)}>Open the group</Btn>} />}
+      </div>
+      {due > 0 && (
+        <div className="foot">
+          {problem && <p className="mu ctr num" role="status">{problem}</p>}
+          <SwipeConfirm label={problem ? 'Not ready yet' : `Swipe to record ${rupees(amount)}`} tapLabel={`Record that ${n.first(from)} paid`} disabled={!!problem} onDone={save} />
         </div>
       )}
       <DateSheet open={cal} value={date} onPick={d => setDate(d > isoDate(new Date()) ? today() : d)} onClose={() => setCal(false)} />

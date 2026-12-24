@@ -74,13 +74,14 @@ Every branch gets its own link. Without settings it shows the screens only. For 
 - [ ] Turn on flight mode while saving a bill. It must be saved once, not twice.
 - [ ] Use the app with TalkBack (Android) or VoiceOver (iPhone).
 - [ ] Cancel a bill link and open it: it must not work.
+- [ ] On a mid-range Android phone with 4G, Home opens in under 2.5 seconds and moving between pages is smooth.
 - [ ] Practise one restore (below).
 
 ## 5. Looking after it
 
 **Every week**, look at Usage in Vercel and Neon. Act at 70% of any limit. Split warns you about the space for receipts and the database, but it cannot see **Neon compute hours** (100 a month), so check that one yourself. It is the tightest limit. Over a limit the service stops; nobody is charged.
 
-**Every night** Split compares all balances with the bills, saves a backup in your private store (the last 7 are kept) and tells you in Activity if something is wrong.
+**Every night** Split compares all balances with the bills, saves a backup in your private store (the last 7 are kept) and tells you in Activity if something is wrong. **Once every 30 days** it also tells you how Split is doing, only as counts: settled groups, confirmed payments, answered links, disputes and receipts that were read right.
 
 **Undo a bad release:** Vercel > Deployments > the previous one > **Promote to Production**. The database stays as it is.
 

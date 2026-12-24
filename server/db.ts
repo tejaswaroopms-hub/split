@@ -1,4 +1,4 @@
-import { attachDatabasePool } from '@vercel/functions';
+import { attachDatabasePool, waitUntil } from '@vercel/functions';
 import pg from 'pg';
 import { config } from './config';
 
@@ -30,9 +30,21 @@ export async function closePool() {
   pool = null;
 }
 
-export const wrap = (c: { query: (t: string, v?: unknown[]) => Promise<{ rows: Row[] }> }): Db => ({
-  q: async (t, v) => (await c.query(t, v)).rows as never,
-  one: async (t, v) => ((await c.query(t, v)).rows[0] ?? null) as never,
+/** Writes down which query was slow. Its text never holds values, so nothing personal is kept. */
+function slow(text: string, ms: number) {
+  const job = getPool().query('insert into app_events (name, data) values ($1, $2)', ['slow', { query: text.replace(/\s+/g, ' ').trim().slice(0, 80), ms }]).then(() => {}, () => {});
+  if (config.onVercel) waitUntil(job);
+}
+type Client = { query: (t: string, v?: unknown[]) => Promise<{ rows: Row[] }> };
+async function rows(c: Client, text: string, values?: unknown[]) {
+  const start = Date.now();
+  const r = await c.query(text, values);
+  if (Date.now() - start > 1000) slow(text, Date.now() - start);
+  return r.rows;
+}
+export const wrap = (c: Client): Db => ({
+  q: async (t, v) => (await rows(c, t, v)) as never,
+  one: async (t, v) => ((await rows(c, t, v))[0] ?? null) as never,
 });
 
 /** For reading. Changes go through change() in change.ts. */

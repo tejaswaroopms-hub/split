@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { Bill, BillDetail, HistoryItem } from '../../shared/api';
 import { fullDate, rupees, rupeesExact, stamp } from '../../shared/money/format';
 import { billNets } from '../../shared/money/ledger';
+import { computeSplit } from '../../shared/money/split';
 import { comment, deleteBill, makeBillLink, replyToBill, resolve, restoreBill } from '../data/actions';
 import { useBlobUrl, useOutbox, useQuery, useReceipt, useSave, useSync } from '../data/hooks';
 import { asBill, type OutboxItem } from '../data/outbox';
@@ -49,6 +50,8 @@ function Hero({ b, children }: { b: Bill; children?: ReactNode }) {
 function People({ b, answers }: { b: Bill; answers?: boolean }) {
   const n = useNames();
   const nets = billNets(b);
+  // Who got the leftover paise. Only when split equally: typed amounts have none.
+  const more = b.method === 'equal' ? computeSplit('equal', b.total, b.participants, {}).rounded : [];
   return (
     <div className="lst">
       {everyoneOn(b).map(id => {
@@ -59,7 +62,7 @@ function People({ b, answers }: { b: Bill; answers?: boolean }) {
           <div key={id} className="li" style={{ flexWrap: 'wrap', rowGap: 8 }}>
             <Face id={id} />
             <span className="tx"><b className="cut">{n.name(id)}</b><small className="num">{paid ? `Paid ${rupees(paid)}` : 'Did not pay'}</small></span>
-            <span className="rr"><b className="num">{b.participants.includes(id) ? rupees(b.shares[id] ?? 0) : 'No share'}</b>{b.participants.includes(id) && <small className="tx-m">share</small>}</span>
+            <span className="rr"><b className="num">{b.participants.includes(id) ? rupees(b.shares[id] ?? 0) : 'No share'}</b>{b.participants.includes(id) && <small className="tx-m">{more.includes(id) ? 'share, 1 paisa more' : 'share'}</small>}</span>
             <span className="row between wrap mu" style={{ width: '100%', paddingLeft: 52, rowGap: 6 }}><Result v={nets[id] ?? 0} you={id === n.me} />{answers && reply && <StatusChip reply={reply} />}</span>
           </div>
         );

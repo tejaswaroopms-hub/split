@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fullDate, isoDate, MAX_PAISE, rupees, today } from '../../shared/money/format';
 import { readFacts, type ReceiptFacts } from '../../shared/receipt/parse';
+import { logEvent } from '../data/actions';
 import { setDraft } from '../data/draft';
 import { useBlobUrl } from '../data/hooks';
 import { isApple } from '../device/install';
@@ -33,6 +34,7 @@ export default function Receipt() {
       if (mine === run.current) haptic.success();
       show({ at: 'check', image, facts, more });
     } catch {
+      logEvent('receipt-read-failed');
       // Words that came with the image may still help.
       show({ at: 'check', image, facts: words ? readFacts(words) : NOTHING, failed: true, more });
     }
@@ -85,7 +87,7 @@ function Reading({ image, onSkip }: { image: Blob; onSkip: () => void }) {
     <div className="pad stack s6" style={{ margin: 'auto 0', paddingBlock: 24 }}>
       <div className="scan">
         {url ? <img src={url} alt="Your receipt" /> : <div style={{ height: 300 }} />}
-        <m.div className="line" animate={{ top: ['4%', '96%', '4%'] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }} />
+        <m.div className="sweep" animate={{ y: ['4%', '96%', '4%'] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}><div className="line" /></m.div>
       </div>
       <div className="ctr stack s2" role="status"><h2 className="t3">Reading your receipt</h2><p className="mu">The first one takes a little longer.</p></div>
       <Btn kind="" onClick={onSkip}>Type it instead</Btn>
@@ -113,6 +115,8 @@ function Check({ image, facts, failed, words, more, onAgain, onLeave }: { image?
       use, image, groupId: q.get('group') ?? undefined, personId: q.get('person') ?? undefined,
       facts: { amount, date, ref: ref || null, payee: name.trim() ? { name: name.trim(), direction: facts.payee?.direction ?? 'sent' } : null },
     });
+    // Only whether the amount was right, never the amount. This tells us how well reading works.
+    if (image && facts.amount) logEvent(facts.amount === amount ? 'receipt-correct' : 'receipt-corrected');
     void clearShared();
     go(use === 'bill' ? '/add?receipt=1' : '/settle?receipt=1', { replace: true });
   };

@@ -37,7 +37,7 @@ export function said(i: Pick<ActivityItem, 'kind' | 'data' | 'needsAction'>, who
   const quote = text('reason');
   const inside = place && `In ${place}`;
   switch (i.kind) {
-    case 'bill-added': return { title: `${who} added ${bill}`, note: line(mine, inside), quote };
+    case 'bill-added': return { title: `${who} added ${bill}`, note: line(mine ?? (d.watching ? total && `${total} in total. You are not on this bill` : undefined), inside), quote };
     case 'bill-edited': {
       if (d.removed) return { title: `${who} took you off ${bill}`, note: 'It no longer counts for you', quote };
       const before = money('before');
@@ -53,8 +53,8 @@ export function said(i: Pick<ActivityItem, 'kind' | 'data' | 'needsAction'>, who
       ? { title: `${who} answered you about ${bill}`, note: line(mine ? `${mine}, and it counts again` : 'It counts again', inside), quote }
       : { title: `${bill} is sorted out`, note: line(`Closed by ${who}`, inside), quote };
     case 'payment-asks': return { title: `${who} says they paid you ${amount === 'a payment' ? 'back' : amount}`, note: line('Your balance changes only after you confirm', inside), quote };
-    case 'payment-confirmed': return { title: `${who} confirmed ${amount}`, note: line('Your balance is updated', inside), quote };
-    case 'payment-rejected': return { title: `${who} has not received ${amount}`, note: line('Your balance has not changed', inside), quote };
+    case 'payment-confirmed': return { title: `${who} confirmed ${amount}`, note: line('The balance is updated', inside), quote };
+    case 'payment-rejected': return { title: `${who} has not received ${amount}`, note: line('The balance has not changed', inside), quote };
     case 'payment-changed': return { title: `${who} corrected a payment`, note: line(money('amount') && `It is now ${money('amount')}`, inside), quote };
     case 'payment-cancelled': return { title: `${who} cancelled a payment${money('amount') ? ` of ${money('amount')}` : ''}`, note: inside, quote };
     case 'group-invite': return { title: `${who} invited you to ${group}`, note: 'Join to share bills there' };

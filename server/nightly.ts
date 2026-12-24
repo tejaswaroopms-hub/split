@@ -108,7 +108,7 @@ async function cleanup() {
     updates: await count(`delete from feed_items f using (select person_id, max(rev) rev from feed_items where at < now() - interval '14 days' group by person_id) o where f.person_id = o.person_id and f.rev <= o.rev`),
     invites: await count("delete from invites where least(used_at, cancelled_at, expires_at) < now() - interval '60 days'"),
     links: await count("delete from links where least(cancelled_at, expires_at) < now() - interval '60 days'"),
-    events: await count("delete from app_events where at < now() - interval '90 days'"),
+    events: await count("delete from app_events where at < now() - case when name = 'month' then interval '2 years' else interval '90 days' end"),
   };
   return { ...removed, images: await cleanImages() };
 }
@@ -138,11 +138,42 @@ async function failures() {
   return { saves: n as number };
 }
 
+/**
+ * How well Split works for its people, once every 30 days and only as counts. It runs before old links and invites are removed.
+ * The product owner reads it in Activity.
+ */
+async function month() {
+  if (await db.one("select 1 from app_events where name = 'month' and at > now() - interval '30 days' + interval '4 hours' limit 1")) return 'not today';
+  const c = (await db.one(
+    `with since as (select now() - interval '30 days' t),
+       used as (select g.id from groups g where g.deleted_at is null and exists (select 1 from bills b where b.group_id = g.id and b.status = 'active')),
+       fresh as (select u.created_at, (select min(b.created_at) from bills b where b.created_by = u.person_id) first from users u, since where u.created_at > t and u.created_at < now() - interval '1 day'),
+       paid as (select p.created_at, p.decided_at, p.status from payments p, since where p.created_at > t and p.status <> 'cancelled' and (p.created_at < now() - interval '3 days' or p.status = 'confirmed')),
+       argued as (select d.state, d.resolved_at - d.opened_at took from disputes d, since where d.kind = 'dispute' and d.opened_at > t)
+     select (select count(*) from used) groups, (select count(*) from used where not exists (select 1 from balances b where b.scope = used.id::text and b.amount <> 0)) groups_settled,
+       (select count(*) from fresh) joined, (select count(*) from fresh where first < created_at + interval '1 day') joined_with_bill,
+       (select count(*) from paid) payments, (select count(*) from paid where status = 'confirmed' and decided_at < created_at + interval '3 days') payments_quick,
+       (select count(*) from links, since where created_at > t) links, (select count(*) from links, since where created_at > t and replied_at is not null) links_answered,
+       (select count(*) from invites, since where created_at > t) invites, (select count(*) from invites, since where created_at > t and used_at is not null) invites_used,
+       (select count(*) from argued) disputes, (select count(*) from argued where state = 'open') disputes_open,
+       (select coalesce(round(extract(epoch from avg(took)) / 3600), 0) from argued where took is not null) dispute_hours,
+       (select count(*) from app_events, since where at > t and name = 'receipt-correct') receipts_right,
+       (select count(*) from app_events, since where at > t and name in ('receipt-correct', 'receipt-corrected', 'receipt-read-failed')) receipts`,
+  )) as Record<string, number>;
+  await log('month', c);
+  await tellOwner('month', 30, 'How Split did in the last 30 days', [
+    `Settled groups: ${c.groups_settled} of ${c.groups}`, `New people who added a bill in a day: ${c.joined_with_bill} of ${c.joined}`,
+    `Payments confirmed in 3 days: ${c.payments_quick} of ${c.payments}`, `Bill links answered: ${c.links_answered} of ${c.links}`, `Invites used: ${c.invites_used} of ${c.invites}`,
+    `Disputes: ${c.disputes}, still open ${c.disputes_open}, about ${c.dispute_hours} hours each`, `Receipts read right: ${c.receipts_right} of ${c.receipts}`,
+  ].join('. '));
+  return c;
+}
+
 /** Runs every step, even when one before it failed. The answer holds counts only. */
 export async function nightly(): Promise<{ ok: boolean; steps: Record<string, unknown> }> {
   const steps: Record<string, unknown> = {};
   const failed: string[] = [];
-  for (const [name, run] of Object.entries({ check, backup, cleanup, usage, failures })) {
+  for (const [name, run] of Object.entries({ check, backup, month, cleanup, usage, failures })) {
     try {
       steps[name] = await run();
     } catch (e) {

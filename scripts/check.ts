@@ -16,10 +16,14 @@ const run = (name: string, args: string[]) => new Promise<boolean>(done => {
   });
 });
 
-/** The JavaScript a phone downloads before the first screen: the entry file and everything it needs at once. */
+/** The JavaScript a phone downloads before Home shows: the first file, Home, and everything those need. */
 function firstDownload() {
   const html = readFileSync('dist/index.html', 'utf8');
-  const files = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map(m => m[1]);
+  const home = readdirSync('dist/assets').filter(f => /^home-.*\.js$/.test(f)).map(f => 'assets/' + f);
+  const files = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map(m => m[1]).concat(home);
+  if (!home.length) throw new Error('The file for Home was not found');
+  // Files that these load at once. Parts that load later, such as sign-in, are not counted.
+  for (const f of files) for (const [, next] of readFileSync('dist/' + f, 'utf8').matchAll(/(?:from|import)\s*["']\.\/([^"']+\.js)["']/g)) if (!files.includes('assets/' + next)) files.push('assets/' + next);
   const kb = files.reduce((n, f) => n + gzipSync(readFileSync('dist/' + f)).length, 0) / 1000;
   const css = readdirSync('dist/assets').filter(f => f.endsWith('.css')).reduce((n, f) => n + gzipSync(readFileSync('dist/assets/' + f)).length, 0) / 1000;
   console.log(`${kb < 250 ? 'ok  ' : 'FAIL'} first download ${kb.toFixed(0)} kB of JavaScript (limit 250), ${css.toFixed(0)} kB of styles`);

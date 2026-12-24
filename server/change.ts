@@ -18,6 +18,8 @@ export interface Note {
   billId?: string;
   paymentId?: string;
   groupId?: string;
+  /** Only in Activity, without a phone alert. */
+  quiet?: boolean;
   /** Small facts for the sentence: title, amount, share, reason. Never receipt text. */
   data?: Record<string, string | number | null>;
 }

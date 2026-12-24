@@ -17,6 +17,8 @@ import { visiblePeople } from './visible';
  * Who may do what
  * - The payer or the receiver records it. Recorded by the receiver, it counts at once: they are the one who knows the money came.
  *   Recorded by the payer, it waits until the receiver confirms.
+ * - Two friends without the app cannot record anything, so the owner of their group does it for them. It waits until the receiver
+ *   confirms with a link. The owner may cancel it, also later, but not correct it: they record a new one.
  * - Whoever recorded it may correct it. If that is the payer, the receiver is asked again, even when they had confirmed it.
  * - While it waits, whoever recorded it may cancel it. Once confirmed, only the receiver may cancel it.
  *   Taking a confirmed payment away only ever makes the payer owe more, so the one step the payer could take (correct, then
@@ -111,20 +113,33 @@ async function finish(tx: Tx, id: string, kind: Kind, more: { reason?: string; b
   const p = (await latestPayment(tx, id))!;
   const groups = [...new Set(groupsOf([...p.allocations, ...(more.also ?? [])]))];
   const near = (await Promise.all(groups.map(g => groupPeople(tx, g)))).flat();
-  const can = await withAccounts(tx, [...new Set([p.from, p.to, ...near])]);
+  const can = await withAccounts(tx, [...new Set([p.from, p.to, p.recordedBy, ...near])]);
   tx.touch(can, 'payment', id);
-  const to = tx.by === p.from ? p.to : p.from;
+  // Only the receiver is asked. Any other news is for the payer, and for whoever wrote it down for them.
+  const told = kind === 'payment-asks' ? [p.to] : [...new Set([p.from, p.to, p.recordedBy])];
   const data = { amount: p.amount, method: p.method, reason: more.reason || null, ...(more.before !== undefined && { before: more.before }) };
   // Shown with a group's name, and quiet with a muted group, only when the whole payment is in that group.
-  if (can.has(to)) tx.note({ to, kind, needsAction: kind === 'payment-asks', paymentId: id, groupId: p.allocations.length === 1 ? groupsOf(p.allocations)[0] : undefined, data });
+  for (const to of told) if (can.has(to)) tx.note({ to, kind, needsAction: kind === 'payment-asks', paymentId: id, groupId: p.allocations.length === 1 ? groupsOf(p.allocations)[0] : undefined, data });
   return p;
+}
+
+/** Someone else's payment: only between two people without the app, inside one group, written down by its owner. */
+async function assertForGuests(tx: Tx, p: PaymentInput) {
+  const scope = p.allocations.length === 1 ? p.allocations[0].scope : DIRECT;
+  const ok = scope !== DIRECT && await tx.one(
+    `select 1 from groups g where g.id = $1 and g.owner_id = $2 and (
+       select count(*) from group_members m join people x on x.id = m.person_id
+       where m.group_id = g.id and m.status in ('invited', 'active') and x.kind = 'guest' and x.id in ($3, $4)) = 2`,
+    [scope, tx.by, p.from, p.to],
+  );
+  if (!ok) throw notAllowed('You can only record a payment that you made or received');
 }
 
 /** Saves a new payment. Call lockFor() first. `billId`: said through a bill link, so that page can show it. */
 export async function recordPayment(tx: Tx, id: string, p: PaymentInput, billId?: string): Promise<Payment> {
   const me = tx.by;
-  if (me !== p.from && me !== p.to) throw notAllowed('You can only record a payment that you made or received');
   const receiving = me === p.to;
+  if (me !== p.from && !receiving) await assertForGuests(tx, p);
   const [other] = await visiblePeople(tx, me, receiving ? p.from : p.to);
   if (!other) throw invalid('This person was not found', receiving ? 'from' : 'to');
   if (other.blocked) throw invalid(`You blocked ${other.name}. Unblock them first`);
@@ -171,6 +186,7 @@ export async function correctPayment(tx: Tx, id: string, o: { version: number; r
   const next = o.payment;
   const old = await lockPayment(tx, id, next.allocations);
   if (old.recordedBy !== tx.by) throw notAllowed('Only the person who recorded this payment can correct it');
+  if (byAnother(old, tx.by)) throw notAllowed('Cancel this payment and record a new one');
   if (old.version !== o.version) throw conflict('This payment has changed. Look at it again before you correct it', old);
   if (old.status === 'rejected' || old.status === 'cancelled') throw invalid('This payment is closed. Record a new one instead');
   if (next.from !== old.from || next.to !== old.to) throw invalid('The two people cannot be changed. Cancel this payment and record a new one', 'to');
@@ -194,12 +210,14 @@ export async function correctPayment(tx: Tx, id: string, o: { version: number; r
   return finish(tx, id, status === 'pending' ? 'payment-asks' : 'payment-changed', { reason: o.reason, before: old.amount, also: old.allocations });
 }
 
+/** Written down by the group's owner for two friends without the app. */
+const byAnother = (p: Payment, me: string) => p.recordedBy === me && p.from !== me && p.to !== me;
 /** See the rules at the top of this file. */
-const mayCancel = (p: Payment, me: string) => (p.status === 'pending' && p.recordedBy === me) || (p.status === 'confirmed' && p.to === me);
+const mayCancel = (p: Payment, me: string) => (p.status === 'pending' && p.recordedBy === me) || (p.status === 'confirmed' && (p.to === me || byAnother(p, me)));
 
 export async function cancelPayment(tx: Tx, id: string, reason: string): Promise<Payment> {
   const p = await lockPayment(tx, id);
-  if (p.from !== tx.by && p.to !== tx.by) throw notAllowed('Only the two people of this payment can change it');
+  if (p.from !== tx.by && p.to !== tx.by && !byAnother(p, tx.by)) throw notAllowed('Only the two people of this payment can change it');
   if (p.status === 'cancelled') return p;
   if (p.status === 'rejected') throw invalid('This payment was marked as not received, so it does not count already');
   if (!mayCancel(p, tx.by)) throw notAllowed(p.status === 'confirmed' ? 'This payment was confirmed. Only the person who received it can cancel it' : 'Only the person who recorded this payment can cancel it. You can say that it was not received');
@@ -220,7 +238,7 @@ export async function whatCan(db: Db, p: Payment, me: string): Promise<PaymentDe
   const live = !(await inDeletedGroup(db, p));
   return {
     decide: p.status === 'pending' && p.to === me,
-    correct: live && p.recordedBy === me && (p.status === 'pending' || p.status === 'confirmed'),
+    correct: live && p.recordedBy === me && !byAnother(p, me) && (p.status === 'pending' || p.status === 'confirmed'),
     cancel: live && mayCancel(p, me),
   };
 }

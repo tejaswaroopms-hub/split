@@ -54,8 +54,8 @@ export function words(n: Pick<Note, 'kind' | 'data' | 'needsAction'>, who: strin
     case 'comment': return { title: `${who} wrote on ${bill}`, body: why || 'Open Split to read it' };
     case 'dispute-resolved': return { title: `${bill} is sorted out`, body: line(`${who} closed the open question`, share) };
     case 'payment-asks': return { title: `${who} recorded ${amount}`, body: 'Check that the money came, then confirm it in Split' };
-    case 'payment-confirmed': return { title: `${who} confirmed ${amount}`, body: 'Your balance is updated' };
-    case 'payment-rejected': return { title: `${who} has not received ${amount}`, body: why || 'Your balance has not changed' };
+    case 'payment-confirmed': return { title: `${who} confirmed ${amount}`, body: 'The balance is updated' };
+    case 'payment-rejected': return { title: `${who} has not received ${amount}`, body: why || 'The balance has not changed' };
     case 'payment-changed': return { title: `${who} corrected a payment`, body: line(money('amount') && `It is now ${money('amount')}`, why) || 'Open Split to see it' };
     case 'payment-cancelled': return { title: `${who} cancelled ${amount}`, body: why || 'Open Split to see it' };
     case 'group-invite': return { title: `${who} invited you to ${group}`, body: 'Open Split to join' };
@@ -95,6 +95,7 @@ async function getPass(account: NonNullable<typeof config.firebaseServiceAccount
 
 export async function sendAlerts(by: string | null, notes: (Note & { id: string })[]): Promise<void> {
   const account = config.firebaseServiceAccount;
+  notes = notes.filter(n => !n.quiet);
   if (!account || !notes.length) return;
   const to = [...new Set(notes.map(n => n.to))];
   const [people, tokens, mutes, places, actor] = await Promise.all([

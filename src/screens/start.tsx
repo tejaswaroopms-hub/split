@@ -12,7 +12,7 @@ const UpiQr = lazy(() => import('../ui/UpiQr'));
 
 const SLIDES: [IllName, string, string][] = [
   ['bill', 'Add bills in seconds', 'Type the amount, or share a UPI receipt and Split reads it for you.'],
-  ['split', 'Split it your way', 'Equally, exact amounts, percent, shares or item by item. Every paisa adds up.'],
+  ['split', 'Split it your way', 'Equally, or type exact amounts. Every paisa adds up.'],
   ['settle', 'Settle up clearly', 'See who owes whom, pay in any UPI app or in cash, and record it here.'],
   ['sync', 'Everyone stays in the loop', 'Friends see the same numbers as you. A link is enough for those without the app.'],
 ];

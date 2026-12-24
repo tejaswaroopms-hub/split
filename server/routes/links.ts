@@ -70,7 +70,7 @@ export const routes: Route[] = [
     return make(ctx, o.changeId, async (tx, codeHash) => {
       if (!(await canSeePayment(tx, me, paymentId))) throw notFound();
       const p = (await latestPayment(tx, paymentId))!;
-      if (p.from !== me) throw notAllowed('Only the person who paid can ask for this confirmation');
+      if (p.from !== me && p.recordedBy !== me) throw notAllowed('Only the person who paid can ask for this confirmation');
       if (p.status !== 'pending') throw invalid('This payment is not waiting for an answer');
       await guestOnly(tx, p.to);
       return saveLink(tx, codeHash, { paymentId, personId: p.to }) as Promise<{ id: string }>;

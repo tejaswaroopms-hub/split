@@ -91,7 +91,7 @@ function Bills({ p, place, canAdd }: { p: PersonT; place: (id: string | null) =>
 }
 function Payments({ p }: { p: PersonT }) {
   const q = usePages<Payment>('/payments?person=' + p.id);
-  return <MonthList q={q} older="Show older payments" row={x => <PaymentRow p={x} />} empty={<Empty icon="wallet" title="No payments yet" text="Pay in your UPI app or in cash, then record it here with Settle up." />} />;
+  return <MonthList q={q} older="Show older payments" row={x => <PaymentRow p={x} />} empty={<Empty icon="wallet" title="No payments yet" text="Pay in your UPI app or in cash, then record it here with Settle up." action={<Btn kind="b3" size="md" icon="wallet" onClick={() => go('/settle?person=' + p.id)}>Settle up</Btn>} />} />;
 }
 
 /* ---------- menu ---------- */
