@@ -94,19 +94,18 @@ export async function fingerprint(email: string): Promise<string> {
 /* ---------- the saved list ---------- */
 interface Book { at: number; list: Contact[] }
 const book = cell<Book | null>(null);
-let loaded = false;
-async function load() {
-  if (loaded) return;
-  loaded = true;
+let loading: Promise<void> | null = null;
+/** Wait for this before adding people, so the saved list is added to and not replaced. */
+export const loadBook = () => (loading ??= (async () => {
   const had = await idb.get<Book>('kv', 'contacts').catch(() => undefined);
   if (had && !book.get()) book.set(had);
-}
+})());
 const put = (b: Book | null) => {
   book.set(b);
   void (b ? idb.put('kv', 'contacts', b) : idb.del('kv', 'contacts')).catch(() => {});
 };
 export function useContacts(): Book | null {
-  if (session.get().state === 'in') void load();
+  if (['in', 'setup'].includes(session.get().state)) void loadBook();
   return book.use();
 }
 const same = (a: Contact, b: Contact) => (a.email ? a.email === b.email : !b.email && a.phone === b.phone);
@@ -119,4 +118,4 @@ export function saveContacts(list: Contact[]): Contact[] {
 }
 export const markInvited = (c: Contact) => { const b = book.get(); if (b) put({ ...b, list: b.list.map(x => (same(x, c) ? { ...x, invited: Date.now() } : x)) }); };
 export const forgetContacts = () => put(null);
-onForget(() => { loaded = false; book.set(null); });
+onForget(() => { loading = null; book.set(null); });

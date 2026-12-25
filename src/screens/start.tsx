@@ -4,9 +4,10 @@ import type { Me } from '../../shared/api';
 import { addPerson, openInvite, updateMe, type InviteInfo } from '../data/actions';
 import { useConfig, usePeople, useSave, useSession, useSnapshot, useSync } from '../data/hooks';
 import type { IllName } from '../design/illustrations';
+import { useContacts } from '../device/contacts';
 import { prepareGoogle, signInWithGoogle, signOut, testSignIn, type LeaveOptions } from '../device/google';
 import { back, go, invitedBy, savePlace, useRoute } from '../nav';
-import { Avatar, Banner, Btn, D3, Dialog, EASE, Empty, explain, haptic, Icon, IconBtn, Illo, m, PhotoPicker, Problem, Skeleton, Steps, TextField, upiProblem, type IconName } from '../ui/kit';
+import { Avatar, Banner, Btn, count, D3, Dialog, EASE, Empty, explain, haptic, Icon, IconBtn, Illo, m, PhotoPicker, Problem, Skeleton, Steps, TextField, upiProblem, type IconName } from '../ui/kit';
 
 const UpiQr = lazy(() => import('../ui/UpiQr'));
 
@@ -163,7 +164,8 @@ function TestSignIn({ busy, onGo }: { busy: boolean; onGo: (email: string, name:
 
 const POINTS: [IconName, string][] = [
   ['shield', 'No password and no phone number'],
-  ['mail', 'We use your name, email and photo, nothing else from Google'],
+  ['mail', 'We use your name and email from Google'],
+  ['users', 'Google also asks to share your contacts, to find your friends. They stay on this phone. You can leave those boxes unticked'],
   ['wallet', 'Split never moves money and never asks for a UPI\u00a0PIN'],
 ];
 function SignIn() {
@@ -261,6 +263,7 @@ function Friends({ busy, onContacts }: { busy: boolean; onContacts: () => void }
   const [name, setName] = useState('');
   const [tried, setTried] = useState(false);
   const add = useSave(addPerson);
+  const book = useContacts();
   const invited = !!invitedBy();
   const submit = async () => {
     setTried(true);
@@ -280,8 +283,8 @@ function Friends({ busy, onContacts }: { busy: boolean; onContacts: () => void }
       )}
       <div className="stack s2">
         {!open && <Btn kind="b3" icon="user-plus" wide disabled={busy} onClick={() => setOpen(true)}>Add by hand</Btn>}
-        {!invited && <Btn kind="b2" icon="users" wide disabled={busy} onClick={onContacts}>Find in Google contacts</Btn>}
-        <p className="mu ctr">{invited ? 'You can find friends in your Google contacts later.' : 'Contacts stay on this phone. We ask Google only if you choose this.'}</p>
+        {!invited && <Btn kind="b2" icon="users" wide disabled={busy} onClick={onContacts}>{book ? 'Find friends in your contacts' : 'Find in Google contacts'}</Btn>}
+        <p className="mu ctr">{book ? `${count(book.list.length, 'contact')} loaded. They stay on this phone.` : invited ? 'You can find friends in your Google contacts later.' : 'Contacts stay on this phone.'}</p>
       </div>
     </>
   );

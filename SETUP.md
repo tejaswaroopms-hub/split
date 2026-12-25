@@ -24,11 +24,22 @@ Names on these websites change now and then. If a button is not where this guide
 4. **Project settings > Cloud Messaging > Web Push certificates**: press **Generate key pair**. This is `FIREBASE_VAPID_KEY`.
 5. **Project settings > Service accounts > Generate new private key**: a file downloads. Its whole content is `FIREBASE_SERVICE_ACCOUNT`. This one is secret. Delete the file after step 3 of the next part.
 
-### Google contacts (optional, people can also be added by hand)
+### Google contacts
+Google asks for contacts in the same window as the sign-in. People can leave those boxes unticked and still get in. Until this part is done, sign-in works but no contacts load.
+
 1. Open console.cloud.google.com and choose the same project.
 2. **APIs & Services > Library**: turn on **People API**.
 3. **Google Auth Platform** (also called OAuth consent screen): fill in the app name and your email. Under **Data access**, add `contacts.readonly` and `contacts.other.readonly`.
-4. Google shows a "not verified" warning when someone loads contacts, and allows this for at most 100 people. That fits Split's limit of 100.
+4. **Google Auth Platform > Audience**: choose **External**. While it says **Testing**, only the emails you list there as test users can sign in. Press **Publish app** when friends should join.
+5. Because Split reads contacts, everyone sees "Google hasn't verified this app" at sign-in. They press **Advanced**, then the link that goes on to Split. Google allows this for at most 100 people. That fits Split's limit of 100.
+
+### Try it on an Android phone before it is online
+You need a USB cable. The phone then opens the app that runs on your computer.
+
+1. On the computer, run `npm run dev`.
+2. On the phone, turn on **Developer options > USB debugging**, connect the cable and allow the computer.
+3. In Chrome on the computer, open `chrome://inspect/#devices`. Press **Port forwarding**, add port `5173` with address `127.0.0.1:5173`, and tick **Enable port forwarding**.
+4. In Chrome on the phone, open `http://localhost:5173`.
 
 ## 3. Website and server: Vercel
 
