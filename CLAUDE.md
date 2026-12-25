@@ -4,6 +4,7 @@ Private web app for splitting UPI bills in rupees, for up to 100 invited people.
 
 ## Commands
 - `npm run dev`: app and server with a local PostgreSQL on :5173. Test sign-in works; owner is owner@example.com.
+- `npm run google`: connect this computer to a Firebase project, for real sign-in.
 - `npm run testdb`: keep a test PostgreSQL running, so test runs start fast (optional).
 - `npm run types`, `npm run test:unit`, `npm run test:server`, `npm run build`, `npm run test:e2e` (needs a build). `npm run check` runs all.
 - One file: `npm run test:server -- tests/server/bills.test.ts`

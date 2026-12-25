@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "tsx scripts/dev.ts",
+    "google": "tsx scripts/google.ts",
     "ocr": "node scripts/copy-ocr.mjs",
     "types": "tsc --noEmit",
     "build": "npm run build:vercel",

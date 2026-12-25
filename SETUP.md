@@ -24,6 +24,8 @@ Names on these websites change now and then. If a button is not where this guide
 4. **Project settings > Cloud Messaging > Web Push certificates**: press **Generate key pair**. This is `FIREBASE_VAPID_KEY`.
 5. **Project settings > Service accounts > Generate new private key**: a file downloads. Its whole content is `FIREBASE_SERVICE_ACCOUNT`. This one is secret. Delete the file after step 3 of the next part.
 
+**To use it on this computer**, run `npm run google` and paste the block from step 3. It saves the settings in `.env.local` and checks that everything is turned on. Check again later with `npm run google -- --check`.
+
 ### Google contacts
 Google asks for contacts in the same window as the sign-in. People can leave those boxes unticked and still get in. Until this part is done, sign-in works but no contacts load.
 

@@ -46,7 +46,7 @@ export default defineConfig({
   server: { port: 5173, watch: { ignored: ['**/.local/**', '**/test-results/**'] } },
   test: {
     projects: [
-      { extends: true, test: { name: 'unit', include: ['shared/**/*.test.ts', 'src/**/*.test.ts'] } },
+      { extends: true, test: { name: 'unit', include: ['shared/**/*.test.ts', 'src/**/*.test.ts', 'scripts/**/*.test.ts'] } },
       { extends: true, test: { name: 'server', include: ['tests/server/**/*.test.ts'], globalSetup: 'tests/server/global.ts', testTimeout: 20000, hookTimeout: 40000 } },
     ],
   },

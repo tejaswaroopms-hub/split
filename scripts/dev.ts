@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, watchFile } from 'node:fs';
+import { parseEnv } from 'node:util';
 import pg from 'pg';
 import { createServer } from 'vite';
 import { migrate } from '../db/migrate';
@@ -36,4 +37,8 @@ else {
   await s.listen();
   s.printUrls();
 }
+// Google settings saved while the app runs count at once. Reload the page to see them.
+if (!has('--fresh')) watchFile('.env.local', { interval: 1000 }, () => {
+  if (existsSync('.env.local')) process.env.FIREBASE_WEB_CONFIG = parseEnv(readFileSync('.env.local', 'utf8')).FIREBASE_WEB_CONFIG ?? '';
+});
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => void db?.stop().finally(() => process.exit(0)));

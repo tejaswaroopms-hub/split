@@ -129,3 +129,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('Google says how to connect it when it is not set up on this computer', async ({ page }) => {
+  await page.goto('/#/start/sign');
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  await expect(page.getByText('Google is not connected yet')).toBeVisible();
+  await clean(page);
+});

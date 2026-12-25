@@ -139,6 +139,7 @@ function Ways() {
   const [tried, setTried] = useState<'' | 'go' | 'reset'>('');
   const [by, setBy] = useState<'email' | 'google' | 'reset'>('email');
   const [mail, setMail] = useState<'confirm' | 'reset'>();
+  const [connect, setConnect] = useState(false);
   // On this computer, before Firebase is set up, any password works. The server refuses this once online.
   const test = !!config?.testSignIn && !config.firebase;
   const to = email.trim();
@@ -153,6 +154,7 @@ function Ways() {
     });
   };
   const forgot = () => {
+    if (test) return setConnect(true);
     setTried('reset');
     if (badEmail) return haptic.error();
     setBy('reset');
@@ -164,6 +166,7 @@ function Ways() {
     <>
       {!online && <Banner tone="info" icon="wifi-off" title="Connect to sign in">Split needs the internet for this.</Banner>}
       {mail && <Banner tone="info" icon="mail" title="Check your email" action={mail === 'confirm' && <button type="button" className="lk" onClick={() => withEmail(false)}>Send again</button>}>{mail === 'confirm' ? `Open the link we sent to ${to}, then press Continue here. Look in spam too.` : `If ${to} has an account, a link for a new password is there.`}</Banner>}
+      {connect && <Banner tone="info" icon="link" title="Google is not connected yet">On this computer, run npm run google and follow the steps. Until then, sign in with any email and password.</Banner>}
       <Problem error={enter.error} />
       <form className="stack" noValidate onSubmit={e => { e.preventDefault(); if (!enter.busy) withEmail(mail === 'confirm'); }}>
         <TextField label="Email" value={email} onChange={v => { setEmail(v); setMail(undefined); }} type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="email" enterKeyHint="next" maxLength={200} error={tried && badEmail ? 'Enter your email' : undefined} />
@@ -173,7 +176,7 @@ function Ways() {
         <Btn type="submit" wide busy={enter.busy && by !== 'google'}>Continue</Btn>
       </form>
       <p className="or">or</p>
-      <GoogleBtn busy={enter.busy && by === 'google'} onClick={() => { setBy('google'); void enter.run(o => signInWithGoogle(code, o)); }}>Continue with Google</GoogleBtn>
+      <GoogleBtn busy={enter.busy && by === 'google'} onClick={() => { if (test) return setConnect(true); setBy('google'); void enter.run(o => signInWithGoogle(code, o)); }}>Continue with Google</GoogleBtn>
       {enter.dialog}
     </>
   );
