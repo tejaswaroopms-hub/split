@@ -85,26 +85,28 @@ test('updates are read once seen, actions stay, older ones come in pages', async
 test('the owner approves a waiting friend', async ({ browser, baseURL }) => {
   const owner = await theOwner(baseURL!);
   const wanted = email('waiting');
+  const name = wanted.split('@')[0];
   const friend = await browser.newContext({ baseURL });
   const page = await friend.newPage();
   await page.goto('/#/start/sign');
   await page.getByLabel('Email').fill(wanted);
-  await page.getByLabel('Name').fill('Meera');
-  await page.getByRole('button', { name: 'Sign in as this person' }).click();
+  await page.getByLabel('Password', { exact: true }).fill('any password');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible();
 
   const { page: mine, context } = await owner.open(browser, '/access');
-  await mine.getByRole('button', { name: 'Not now, Meera' }).first().waitFor();
+  await mine.getByRole('button', { name: `Not now, ${name}` }).first().waitFor();
   const card = mine.locator('.card').filter({ hasText: wanted });
   await clean(mine);
-  await card.getByRole('button', { name: 'Approve Meera' }).click();
+  await card.getByRole('button', { name: `Approve ${name}` }).click();
   await expect(card).toHaveCount(0);
   await expect(mine.locator('.li').filter({ hasText: wanted })).toContainText('Allowed today');
   await context.close();
 
+  await page.getByRole('button', { name: 'Sign in again' }).click();
   await page.getByLabel('Email').fill(wanted);
-  await page.getByLabel('Name').fill('Meera');
-  await page.getByRole('button', { name: 'Sign in as this person' }).click();
+  await page.getByLabel('Password', { exact: true }).fill('any password');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
   await friend.close();
 });

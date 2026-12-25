@@ -15,10 +15,10 @@ Names on these websites change now and then. If a button is not where this guide
    - With **Connection pooling on**: this is `DATABASE_URL`.
    - With **Connection pooling off**: this is `DATABASE_URL_UNPOOLED`.
 
-## 2. Google sign-in and alerts: Firebase
+## 2. Sign-in and alerts: Firebase
 
 1. Go to console.firebase.google.com and create a project. Stay on the **Spark** plan. Google Analytics: off.
-2. **Authentication > Sign-in method**: turn on **Google**. Turn on nothing else.
+2. **Authentication > Sign-in method**: turn on **Google** and **Email/Password**. Leave "Email link" off, and turn on nothing else. A new email has to open a link before it can get in, so nobody can use someone else's.
 3. **Project settings > General > Your apps**: add a **Web app** called Split. Do not turn on Hosting. You see a block of settings. Write them as one line of JSON, with quotes around the names. This is `FIREBASE_WEB_CONFIG`:
    `{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}`
 4. **Project settings > Cloud Messaging > Web Push certificates**: press **Generate key pair**. This is `FIREBASE_VAPID_KEY`.

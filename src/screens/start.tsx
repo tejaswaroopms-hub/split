@@ -5,20 +5,18 @@ import { addPerson, openInvite, updateMe, type InviteInfo } from '../data/action
 import { useConfig, usePeople, useSave, useSession, useSnapshot, useSync } from '../data/hooks';
 import type { IllName } from '../design/illustrations';
 import { useContacts } from '../device/contacts';
-import { prepareGoogle, signInWithGoogle, signOut, testSignIn, type LeaveOptions } from '../device/google';
+import { prepareGoogle, resetPassword, signInAgain, signInWithEmail, signInWithGoogle, testSignIn, type LeaveOptions } from '../device/google';
 import { back, go, invitedBy, savePlace, useRoute } from '../nav';
-import { Avatar, Banner, Btn, count, D3, Dialog, EASE, Empty, explain, haptic, Icon, IconBtn, Illo, m, PhotoPicker, Problem, Skeleton, Steps, TextField, upiProblem, type IconName } from '../ui/kit';
+import { Avatar, Banner, Btn, count, Dialog, EASE, Empty, explain, haptic, IconBtn, Illo, m, PhotoPicker, Problem, Skeleton, Steps, TextField, upiProblem } from '../ui/kit';
 
 const UpiQr = lazy(() => import('../ui/UpiQr'));
 
 const SLIDES: [IllName, string, string][] = [
-  ['bill', 'Add bills in seconds', 'Type the amount, or share a UPI receipt and Split reads it for you.'],
-  ['split', 'Split it your way', 'Equally, or type exact amounts. Every paisa adds up.'],
-  ['settle', 'Settle up clearly', 'See who owes whom, pay in any UPI app or in cash, and record it here.'],
-  ['sync', 'Everyone stays in the loop', 'Friends see the same numbers as you. A link is enough for those without the app.'],
+  ['bill', 'Add a bill, split it your way', 'Type it, or share a UPI receipt. Every paisa adds up.'],
+  ['settle', 'Settle up clearly', 'See who owes whom, pay in any UPI app and record it here.'],
 ];
 
-/** Everything before the app itself. The address says which part, so the phone's back button works: #/start/tour/2 */
+/** Everything before the app itself. The address says which part, so the phone's back button works: #/start/tour/1 */
 export default function Start() {
   const { state, message } = useSession();
   const { parts } = useRoute();
@@ -94,7 +92,7 @@ function Tour({ at }: { at: number }) {
           </m.div>
         </AnimatePresence>
       </div>
-      <div className="foot" style={{ gap: 20 }}><div className="dots" role="img" aria-label={`Slide ${at + 1} of ${SLIDES.length}`}>{SLIDES.map((_, i) => <i key={i} className={i === at ? 'on' : ''} />)}</div><Btn wide onClick={next}>{at === SLIDES.length - 1 ? 'Set up Split' : 'Next'}</Btn></div>
+      <div className="foot" style={{ gap: 20 }}><div className="dots" role="img" aria-label={`Slide ${at + 1} of ${SLIDES.length}`}>{SLIDES.map((_, i) => <i key={i} className={i === at ? 'on' : ''} />)}</div><Btn wide onClick={next}>{at === SLIDES.length - 1 ? 'Continue' : 'Next'}</Btn></div>
     </main>
   );
 }
@@ -129,64 +127,74 @@ function GoogleBtn({ busy, onClick, children }: { busy: boolean; onClick: () => 
   return <button type="button" className="btn bgo blk" aria-disabled={busy} onClick={() => { haptic.tap(); onClick(); }}>{busy ? <i className="spin" style={{ position: 'static', margin: 0 }} aria-hidden="true" /> : <G />}<span>{busy ? 'Waiting for Google' : children}</span></button>;
 }
 
-/** Google, or the test sign-in on this computer, with every way it can go wrong. */
-function Ways({ label = 'Continue with Google' }: { label?: string }) {
+/** Email and password, or Google, with every way it can go wrong. */
+function Ways() {
   const config = useConfig();
   const { online } = useSync();
   const enter = useEnter();
   const code = invitedBy();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [seen, setSeen] = useState(false);
+  const [tried, setTried] = useState<'' | 'go' | 'reset'>('');
+  const [by, setBy] = useState<'email' | 'google' | 'reset'>('email');
+  const [mail, setMail] = useState<'confirm' | 'reset'>();
+  // On this computer, before Firebase is set up, any password works. The server refuses this once online.
+  const test = !!config?.testSignIn && !config.firebase;
+  const to = email.trim();
+  const badEmail = !/^\S+@\S+\.\S+$/.test(to);
+  const withEmail = (quiet: boolean) => {
+    setTried('go');
+    if (badEmail || !password) return haptic.error();
+    setBy('email');
+    void enter.run(async o => {
+      if (test) return testSignIn(to, '', code, o);
+      if ((await signInWithEmail(to, password, code, { ...o, quiet })) === 'check-email') setMail('confirm');
+    });
+  };
+  const forgot = () => {
+    setTried('reset');
+    if (badEmail) return haptic.error();
+    setBy('reset');
+    void enter.run(async () => { await resetPassword(to); setMail('reset'); });
+  };
+  if (!config) return online ? <Skeleton kind="card" /> : <Banner tone="info" icon="wifi-off" title="Connect to sign in">Split needs the internet for this.</Banner>;
+  if (!config.firebase && !test) return <Banner tone="pend" icon="clock" title="Sign-in is not set up yet">The person who runs Split still has to finish this.</Banner>;
   return (
     <>
       {!online && <Banner tone="info" icon="wifi-off" title="Connect to sign in">Split needs the internet for this.</Banner>}
+      {mail && <Banner tone="info" icon="mail" title="Check your email" action={mail === 'confirm' && <button type="button" className="lk" onClick={() => withEmail(false)}>Send again</button>}>{mail === 'confirm' ? `Open the link we sent to ${to}, then press Continue here. Look in spam too.` : `If ${to} has an account, a link for a new password is there.`}</Banner>}
       <Problem error={enter.error} />
-      {config && !config.firebase && !config.testSignIn && <Banner tone="pend" icon="clock" title="Sign-in is not set up yet">The person who runs Split still has to finish this.</Banner>}
-      {config?.firebase && <GoogleBtn busy={enter.busy} onClick={() => void enter.run(o => signInWithGoogle(code, o))}>{enter.error ? 'Try Google again' : label}</GoogleBtn>}
-      {config?.testSignIn && <TestSignIn busy={enter.busy} onGo={(email, name) => void enter.run(o => testSignIn(email, name, code, o))} />}
-      {!config && online && <Skeleton kind="card" />}
+      <form className="stack" noValidate onSubmit={e => { e.preventDefault(); if (!enter.busy) withEmail(mail === 'confirm'); }}>
+        <TextField label="Email" value={email} onChange={v => { setEmail(v); setMail(undefined); }} type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="email" enterKeyHint="next" maxLength={200} error={tried && badEmail ? 'Enter your email' : undefined} />
+        <TextField label="Password" value={password} onChange={setPassword} type={seen ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="current-password" enterKeyHint="go" maxLength={200} error={tried === 'go' && !password ? 'Enter your password' : undefined}
+          help={test ? 'Test on this computer: any password works' : undefined} after={<IconBtn n={seen ? 'eye-off' : 'eye'} label={seen ? 'Hide password' : 'Show password'} kind="g" onClick={() => setSeen(!seen)} />} />
+        <button type="button" className="lk" style={{ justifySelf: 'end', marginBlock: -8 }} onClick={() => { if (!enter.busy) forgot(); }}>Forgot password?</button>
+        <Btn type="submit" wide busy={enter.busy && by !== 'google'}>Continue</Btn>
+      </form>
+      <p className="or">or</p>
+      <GoogleBtn busy={enter.busy && by === 'google'} onClick={() => { setBy('google'); void enter.run(o => signInWithGoogle(code, o)); }}>Continue with Google</GoogleBtn>
       {enter.dialog}
     </>
   );
 }
-function TestSignIn({ busy, onGo }: { busy: boolean; onGo: (email: string, name: string) => void }) {
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [tried, setTried] = useState(false);
-  const bad = !/^\S+@\S+\.\S+$/.test(email.trim());
-  return (
-    <form className="card stack" noValidate onSubmit={e => { e.preventDefault(); setTried(true); if (!bad && !busy) onGo(email.trim(), name.trim()); }}>
-      <div><h2 className="t4">Test sign-in (this computer only)</h2><p className="mu">It does not exist in the real app.</p></div>
-      <TextField label="Email" value={email} onChange={setEmail} type="email" autoCapitalize="none" autoComplete="off" placeholder="owner@example.com" error={tried && bad ? 'Enter an email' : undefined} />
-      <TextField label="Name" value={name} onChange={setName} autoComplete="off" maxLength={40} placeholder="Tej" />
-      <Btn type="submit" kind="b3" wide busy={busy}>Sign in as this person</Btn>
-    </form>
-  );
-}
 
-const POINTS: [IconName, string][] = [
-  ['shield', 'No password and no phone number'],
-  ['mail', 'We use your name and email from Google'],
-  ['users', 'Google also asks to share your contacts, to find your friends. They stay on this phone. You can leave those boxes unticked'],
-  ['wallet', 'Split never moves money and never asks for a UPI\u00a0PIN'],
-];
 function SignIn() {
   return (
     <main className="page flow">
       <div className="bar"><IconBtn n="chevron-left" label="Back" onClick={() => back()} /></div>
       <div className="pad stack s6" style={{ margin: 'auto 0' }}>
-        <div style={{ display: 'grid', placeItems: 'center' }}><D3 n="friends" s={132} /></div>
-        <div className="ctr stack s2"><h1 className="t1">Sign in with Google</h1><p className="lede">Split is private. Only invited people can join.</p></div>
+        <div className="ctr stack s2"><h1 className="t1">Log in to Split</h1><p className="lede">New here? Continue makes your account.</p></div>
         <Invited />
-        <ul className="stack">{POINTS.map(([i, t]) => <li key={t} className="row"><span className="lead"><Icon n={i} /></span><span className="bm grow">{t}</span></li>)}</ul>
+        <Ways />
       </div>
-      <div className="foot"><Ways /><p className="mu ctr">Read our <button type="button" className="lk in" onClick={() => go('/privacy')}>privacy note</button> before you continue.</p></div>
+      <div className="foot" style={{ justifyItems: 'center' }}><button type="button" className="lk" onClick={() => go('/privacy')}>Privacy note</button></div>
     </main>
   );
 }
 
-/** Google knows them, but Split does not let them in yet. */
+/** We know who they are, but Split does not let them in yet. */
 function NotYet({ closed, message }: { closed: boolean; message?: string }) {
-  const [busy, setBusy] = useState(false);
-  const leave = async () => { setBusy(true); await signOut().catch(() => {}); setBusy(false); go('/start/sign', { replace: true }); };
   return (
     <main className="page flow">
       <Logo />
@@ -197,7 +205,7 @@ function NotYet({ closed, message }: { closed: boolean; message?: string }) {
           <p className="lede">{message ?? (closed ? 'New people cannot join right now.' : 'The person who runs Split has to let you in.')}</p>
         </div>
       </div>
-      <div className="foot"><Ways label={closed ? 'Try again' : 'Check again with Google'} /><Btn kind="" wide busy={busy} onClick={() => void leave()}>Use another account</Btn></div>
+      <div className="foot"><Btn wide onClick={() => { signInAgain(); go('/start/sign', { replace: true }); }}>Sign in again</Btn></div>
     </main>
   );
 }

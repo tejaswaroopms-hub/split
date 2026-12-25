@@ -15,11 +15,11 @@ export default function Privacy() {
         <p className="lede">Split is a private app for a small group of friends. This is what it keeps, and why.</p>
         <Banner tone="paid" icon="shield" title="Split never moves money">It never asks for a UPI PIN, a card number or a bank password. If someone asks for these in Split's name, do not give them.</Banner>
         <Part icon="user" title="What is stored">
-          <p className="bm">Your name and email from Google. Your photo and UPI ID, only if you add them. The bills, payments, comments and receipt images that you and your friends add.</p>
+          <p className="bm">Your name and email. If you use a password, only Google Firebase gets it, never our server. Your photo and UPI ID, only if you add them. The bills, payments, comments and receipt images that you and your friends add.</p>
           <p className="bm">People you share a bill or group with can see your name, photo, UPI ID and the bills you share. We do not show ads or sell anything.</p>
         </Part>
         <Part icon="users" title="Google contacts">
-          <p className="bm">When you sign in, Google asks if Split may read your contacts. You can leave those boxes unticked and still use Split. Contacts are read by your phone and stay on it. To find friends who use Split, only scrambled codes of their emails are sent. We compare them and do not keep them.</p>
+          <p className="bm">When you continue with Google, it asks if Split may read your contacts. You can leave those boxes unticked and still use Split. Contacts are read by your phone and stay on it. To find friends who use Split, only scrambled codes of their emails are sent. We compare them and do not keep them.</p>
           <p className="bm">If you add a friend with their email, we keep only a scrambled code of it. It connects them to your bills when they join.</p>
         </Part>
         <Part icon="image" title="Receipt images">

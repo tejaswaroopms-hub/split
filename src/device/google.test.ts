@@ -18,7 +18,7 @@ vi.mock('./push', () => ({ removePushToken: async () => {} }));
 vi.mock('../data/api', async real => ({ ...(await real<typeof import('../data/api')>()), send: (...a: unknown[]) => send(...a) }));
 vi.mock('../data/core', async real => ({ ...(await real<typeof import('../data/core')>()), loadSnapshot: async () => {} }));
 
-const { signInWithGoogle } = await import('./google');
+const { resetPassword, signInWithEmail, signInWithGoogle } = await import('./google');
 const { become, forget, session } = await import('../data/core');
 const { idb } = await import('../data/idb');
 
@@ -79,5 +79,50 @@ describe('Google sign-in with contacts', () => {
     await become(me('asha').me as never);
     answer(); await settle(); answer(); await settle();
     expect(await names()).toBeUndefined();
+  });
+});
+
+describe('email and password', () => {
+  const a = kit.a as unknown as Record<string, unknown>;
+  const fail = (code: string) => Promise.reject(Object.assign(new Error(code), { code: 'auth/' + code }));
+  const user = (emailVerified: boolean) => ({ user: { email: 'tej@example.com', emailVerified, getIdToken: async () => 'proof' } });
+  const mail = vi.fn(async () => {});
+  beforeEach(async () => {
+    await forget();
+    session.set({ state: 'out' });
+    send.mockReset().mockResolvedValue(me('tej'));
+    mail.mockClear();
+    a.sendEmailVerification = mail;
+    a.signInWithEmailAndPassword = () => fail('invalid-credential');
+    a.createUserWithEmailAndPassword = async () => user(false);
+  });
+
+  it('a known, confirmed email goes straight in, and the password never reaches our server', async () => {
+    a.signInWithEmailAndPassword = async () => user(true);
+    expect(await signInWithEmail('tej@example.com', 'long secret')).toBe('done');
+    expect(session.get().state).toBe('in');
+    expect(JSON.stringify(send.mock.calls)).not.toContain('long secret');
+  });
+  it('a new email gets a link first and is not signed in', async () => {
+    expect(await signInWithEmail('tej@example.com', 'long secret')).toBe('check-email');
+    expect(mail).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('continuing before opening the link says so and sends no second email', async () => {
+    a.signInWithEmailAndPassword = async () => user(false);
+    await expect(signInWithEmail('tej@example.com', 'long secret', undefined, { quiet: true })).rejects.toThrow('Open the link in the email first');
+    expect(mail).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('explains a wrong or short password', async () => {
+    a.createUserWithEmailAndPassword = () => fail('email-already-in-use');
+    await expect(signInWithEmail('tej@example.com', 'long secret')).rejects.toThrow('Wrong password');
+    await expect(signInWithEmail('tej@example.com', 'short')).rejects.toThrow('at least 8');
+  });
+  it('a reset says the same for an unknown email', async () => {
+    a.sendPasswordResetEmail = () => fail('user-not-found');
+    await expect(resetPassword('nobody@example.com')).resolves.toBeUndefined();
+    a.sendPasswordResetEmail = () => fail('too-many-requests');
+    await expect(resetPassword('nobody@example.com')).rejects.toThrow('Too many tries');
   });
 });

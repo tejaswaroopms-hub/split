@@ -146,8 +146,10 @@ it('checks every part of a Google token, and the App Check token when it is set 
       .setAudience(o.aud ?? 'split-test').setIssuedAt(now - 10).setExpirationTime(o.exp ?? now + 3000).sign(o.key ?? privateKey);
   const send = async (idToken: string, headers?: Record<string, string>) => (await signIn({ idToken, device: 'P' }, headers)).status;
   expect(await send(await make())).toBe(200);
+  // Email and password works too, but only for a confirmed email: see the refused ones below.
+  expect(await send(await make({ firebase: { sign_in_provider: 'password' }, name: undefined }))).toBe(200);
   const bad = [
-    make({ email_verified: false }), make({ auth_time: now - 400 }), make({ auth_time: undefined }), make({ firebase: { sign_in_provider: 'password' } }),
+    make({ email_verified: false }), make({ auth_time: now - 400 }), make({ auth_time: undefined }), make({ firebase: { sign_in_provider: 'phone' } }), make({ firebase: { sign_in_provider: 'password' }, email_verified: false }),
     make({}, { iss: 'https://securetoken.google.com/other' }), make({}, { aud: 'other' }), make({}, { exp: now - 100 }), make({}, { key: other.privateKey }),
   ];
   for (const t of bad) expect(await send(await t)).toBe(401);

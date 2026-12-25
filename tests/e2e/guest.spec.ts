@@ -159,8 +159,8 @@ test('invite, sign in, and take over the bills with the same balance', async ({ 
   await expect(page.getByText('Tej invited you')).toBeVisible();
   await page.getByRole('button', { name: 'I already have an account' }).click();
   await page.getByLabel('Email').fill(friend.email);
-  await page.getByLabel('Name').fill('Ravi Kumar');
-  await page.getByRole('button', { name: 'Sign in as this person' }).click();
+  await page.getByLabel('Password', { exact: true }).fill('any password');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Are you Ravi on Tej’s bills?' })).toBeVisible();
   await expect(page.getByText('added Ravi to 1 bill')).toBeVisible();
   await clean(page);

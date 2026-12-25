@@ -12,9 +12,9 @@ export { appCheckHeader };
 /** Load Google early: phones only allow its window straight after a tap. false when it is not set up or offline. */
 export const prepareGoogle = (): Promise<boolean> => authKit().then(k => !!k);
 
-const need = async () => {
+const need = async (what = 'Google sign-in') => {
   const k = await authKit();
-  if (!k) throw new ApiFail('closed', navigator.onLine ? 'Google sign-in is not set up yet' : 'You are offline. Connect and try again');
+  if (!k) throw new ApiFail('closed', navigator.onLine ? `${what} is not set up yet` : 'You are offline. Connect and try again');
   return k;
 };
 
@@ -111,6 +111,54 @@ async function keepContacts(access: string, email: string) {
   await loadBook();
   // Someone else may be signed in by now. These are not their contacts.
   if (list.length && who && currentAccount()?.id === who) saveContacts(list);
+}
+
+/** Email and password. Makes the account when the email is new. Firebase checks the password; our server never sees it. */
+export async function signInWithEmail(email: string, password: string, inviteCode?: string, o: LeaveOptions & { /** Do not send the email again. */ quiet?: boolean } = {}): Promise<'done' | 'check-email'> {
+  const k = await need('Email sign-in');
+  try {
+    const user = await k.a.signInWithEmailAndPassword(k.auth, email, password).then(r => r.user, async e => {
+      if (!/invalid-credential|invalid-login|user-not-found|wrong-password/.test(codeOf(e))) throw e;
+      if (password.length < 8) throw new ApiFail('invalid', 'Wrong password. New here? Use at least 8 characters');
+      // Firebase does not say if the email or the password was wrong. Making the account fails when the email is known.
+      return (await k.a.createUserWithEmailAndPassword(k.auth, email, password)).user;
+    });
+    if (!user.emailVerified) {
+      if (o.quiet) throw new ApiFail('invalid', 'Open the link in the email first, then continue');
+      await k.a.sendEmailVerification(user);
+      return 'check-email';
+    }
+    await enter({ idToken: await user.getIdToken() }, user.email ?? email, inviteCode, o);
+    return 'done';
+  } catch (e) {
+    throw codeOf(e).startsWith('auth/') ? new ApiFail('server', whyEmail(codeOf(e))) : e;
+  } finally {
+    void k.auth.signOut().catch(() => {});
+  }
+}
+
+/** Sends a link for a new password. Says the same for an unknown email. */
+export async function resetPassword(email: string): Promise<void> {
+  const k = await need('Email sign-in');
+  await k.a.sendPasswordResetEmail(k.auth, email).catch(e => { if (!codeOf(e).includes('user-not-found')) throw new ApiFail('server', whyEmail(codeOf(e))); });
+}
+
+const codeOf = (e: unknown) => (e as { code?: string } | null)?.code ?? '';
+const whyEmail = (code: string) => {
+  if (code.includes('email-already-in-use')) return 'Wrong password. Try again, or continue with Google';
+  if (code.includes('invalid-email')) return 'Check your email address';
+  if (code.includes('password')) return 'Choose a stronger password';
+  if (code.includes('too-many') || code.includes('quota')) return 'Too many tries. Wait a few minutes and try again';
+  if (code.includes('network')) return 'No connection. Check your internet and try again';
+  if (code.includes('user-disabled')) return 'This account is turned off';
+  if (code.includes('operation-not-allowed')) return 'Email sign-in is not turned on yet';
+  return 'We could not sign you in. Try again';
+};
+
+/** From "Waiting for approval" back to the sign-in screen. Nothing on this phone is deleted. */
+export function signInAgain() {
+  hold(null);
+  session.set({ state: 'out' });
 }
 
 /** Local testing only. The server refuses it on Vercel. */

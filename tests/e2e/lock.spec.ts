@@ -86,7 +86,8 @@ test('wrong tries wait longer, also after a reload, and forgetting the PIN signs
   // The lock left with the account, so the next person is not asked for it.
   await page.getByRole('button', { name: 'I already have an account' }).click();
   await page.getByLabel('Email').fill(tej.email);
-  await page.getByRole('button', { name: 'Sign in as this person' }).click();
+  await page.getByLabel('Password', { exact: true }).fill('any password');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await context.close();
 });

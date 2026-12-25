@@ -12,10 +12,10 @@ async function allow(page: Page, email: string) {
   expect((await owner.request.post('/api/access', { headers, data: { changeId: crypto.randomUUID(), email, status: 'allowed' } })).ok()).toBe(true);
   await owner.close();
 }
-async function signIn(page: Page, email: string, name: string) {
+async function signIn(page: Page, email: string) {
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Name').fill(name);
-  await page.getByRole('button', { name: 'Sign in as this person' }).click();
+  await page.getByLabel('Password', { exact: true }).fill('any password');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
 }
 const clean = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
@@ -28,15 +28,19 @@ test('Welcome, tour, sign-in and three steps lead to Home', async ({ page }) => 
   await allow(page, email);
   await page.goto('/');
   await page.getByRole('button', { name: 'Get started' }).click();
-  for (const title of ['Add bills in seconds', 'Split it your way', 'Settle up clearly']) {
-    await expect(page.getByRole('heading', { name: title })).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
-  }
-  await expect(page.getByRole('heading', { name: 'Everyone stays in the loop' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add a bill, split it your way' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByRole('heading', { name: 'Settle up clearly' })).toBeVisible();
   // The phone's back button goes one slide back.
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Settle up clearly' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('heading', { name: 'Add a bill, split it your way' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+  // Two slides, then the sign-in screen.
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByLabel('Email')).toHaveAccessibleDescription('Enter your email');
+  await expect(page.getByLabel('Password', { exact: true })).toHaveAccessibleDescription(/Enter your password/);
 
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'privacy note' }).click();
@@ -44,7 +48,7 @@ test('Welcome, tour, sign-in and three steps lead to Home', async ({ page }) => 
   await page.goBack();
   // What was typed is still there.
   await expect(page.getByLabel('Email')).toHaveValue(email);
-  await signIn(page, email, 'Asha');
+  await signIn(page, email);
 
   await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
   await page.getByLabel('Your name').fill('');
@@ -83,12 +87,12 @@ test('Welcome, tour, sign-in and three steps lead to Home', async ({ page }) => 
 
 test('someone who is not allowed yet waits', async ({ page }) => {
   await page.goto('/#/start/sign');
-  await signIn(page, unique(), 'Stranger');
+  await signIn(page, unique());
   await expect(page.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible();
-  await page.getByRole('button', { name: 'Use another account' }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in with Google' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in again' }).click();
+  await expect(page.getByRole('heading', { name: 'Log in to Split' })).toBeVisible();
 });
 
 test('a link opened before signing in is still there afterwards', async ({ page }) => {
@@ -97,8 +101,9 @@ test('a link opened before signing in is still there afterwards', async ({ page 
   await page.goto('/#/invite/TESTCODE');
   await page.getByRole('button', { name: 'I already have an account' }).click();
   await expect(page.getByText('This invite no longer works')).toBeVisible();
-  await signIn(page, email, 'Meera');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await signIn(page, email);
+  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('button', { name: 'Start using Split' }).click();
   await expect(page).toHaveURL(/#\/invite\/TESTCODE$/);

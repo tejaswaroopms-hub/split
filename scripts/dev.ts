@@ -12,7 +12,9 @@ import { serveOutput } from './serve';
  */
 const has = (f: string) => process.argv.includes(f);
 const port = has('--port') ? Number(process.argv[process.argv.indexOf('--port') + 1]) : undefined;
-if (existsSync('.env.local')) process.loadEnvFile('.env.local');
+// A throwaway run never uses the settings or the database of this computer.
+if (has('--fresh')) for (const k of ['DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'OWNER_EMAILS', 'PRIVACY_CONTACT', 'FIREBASE_WEB_CONFIG', 'BLOB_READ_WRITE_TOKEN']) delete process.env[k];
+else if (existsSync('.env.local')) process.loadEnvFile('.env.local');
 
 let db: Awaited<ReturnType<typeof startPg>> | null = null;
 if (!process.env.DATABASE_URL) {

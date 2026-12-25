@@ -38,7 +38,7 @@ async function askToJoin(tx: Db, who: { email: string; name: string }, inviteCod
   return (await ownerPeople(tx)).map(to => ({ to, kind: 'access-asks', needsAction: true, data: { name: who.name, email: who.email, emailHash: hash } }));
 }
 
-/** The account for a checked Google sign-in. Made on the first visit. */
+/** The account for a checked sign-in. Made on the first visit. */
 async function openAccount(tx: Db, who: { uid: string; email: string; name: string }) {
   const hash = emailHash(who.email);
   const old = await tx.one('select * from users where google_uid = $1 or email_hash = $2 order by google_uid = $1 desc limit 1', [who.uid, hash]);
@@ -82,7 +82,7 @@ export const routes: Route[] = [
     let who: { uid: string; email: string; name: string };
     if (b.idToken) who = await verifyGoogle(b.idToken);
     else if (b.test && config.testSignIn) who = { uid: 'test-' + cleanEmail(b.test.email), ...b.test };
-    else throw invalid('Sign in with Google to continue');
+    else throw invalid('Sign in to continue');
     who.email = cleanEmail(who.email);
     who.name = clip(cleanName(who.name), 60) || clip(who.email.split('@')[0], 60);
     const device = clip(cleanName(b.device ?? ''), 60) || 'Unknown device';
