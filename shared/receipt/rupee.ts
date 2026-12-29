@@ -10,7 +10,8 @@ const GH = 28;
 interface Box { x0: number; y0: number; x1: number; y1: number }
 export interface Hit extends Box { height: number }
 
-const FONTS = ['Baloo 2', 'Anek Latin', 'Roboto', 'Noto Sans', 'Nirmala UI', 'Segoe UI', 'Arial', 'sans-serif'];
+/** The last two are the device's own fonts, whatever they are called. They only work without quotes. */
+const FONTS = ['"Baloo 2"', '"Anek Latin"', 'Roboto', '"Noto Sans"', '"Nirmala UI"', '"Segoe UI"', 'Arial', 'system-ui', 'sans-serif'];
 const OTHERS = '0123456789RFTEZPBSIK%XYVAMNLCDGHJQUW';
 let templates: { rupee: boolean; grid: Float32Array; aspect: number }[] | null = null;
 
@@ -63,7 +64,7 @@ function buildTemplates() {
         g.fillStyle = '#fff';
         g.fillRect(0, 0, 160, 160);
         g.fillStyle = '#000';
-        g.font = `${weight} 90px "${font}", "Baloo 2", sans-serif`;
+        g.font = `${weight} 90px ${font}, sans-serif`;
         g.fillText(ch, 30, 115);
         const d = g.getImageData(0, 0, 160, 160).data;
         const b = { x0: 160, y0: 160, x1: 0, y1: 0 };
