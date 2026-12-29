@@ -14,9 +14,11 @@ export const uuid = () => crypto.randomUUID();
 
 export class Someone {
   id = '';
+  // Each sign-in comes from its own address, as it would in real life. Split allows 60 a minute from one.
+  private address = uuid();
   constructor(public api: APIRequestContext, public base: string, public name: string, public email: string) {}
   async send<T = any>(method: 'post' | 'patch' | 'put' | 'delete', path: string, data: object = {}): Promise<T> {
-    const r = await this.api[method](`${this.base}/api${path}`, { headers: { origin: new URL(this.base).origin }, data: { changeId: uuid(), ...data } });
+    const r = await this.api[method](`${this.base}/api${path}`, { headers: { origin: new URL(this.base).origin, 'x-forwarded-for': this.address }, data: { changeId: uuid(), ...data } });
     if (!r.ok()) throw new Error(`${method} ${path}: ${r.status()} ${await r.text()}`);
     return r.json() as Promise<T>;
   }

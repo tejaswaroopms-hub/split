@@ -2,11 +2,12 @@ import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-/** The first failure and the end of the output, without colours, as GitHub wants it: one line. */
+/** The start of every failure and the end of the output, without colours, as GitHub wants it: one line. */
 const why = (out: string) => {
   const plain = out.replace(/\x1b\[[0-9;]*m/g, '');
-  const at = plain.search(/FAIL|Error:|error TS|^ +1\) /m);
-  return `${at < 0 ? '' : plain.slice(at, at + 2000)}\n...\n${plain.slice(-1200)}`.replaceAll('%', '%25').replaceAll('\r', '').replaceAll('\n', '%0A');
+  // A browser test starts with "1) ", a unit or server test with FAIL.
+  const each = plain.match(/^(?: +\d+\) | *FAIL |.*error TS)(?:.*\n?){1,14}/gm) ?? [];
+  return `${each.slice(0, 6).map(f => f.slice(0, 700)).join('\n')}\n...\n${plain.slice(-900)}`.replaceAll('%', '%25').replaceAll('\r', '').replaceAll('\n', '%0A');
 };
 
 /** npm run check: everything that must pass before a change is merged. Independent parts run together. */

@@ -79,7 +79,8 @@ test('large pictures become small, and lose hidden details', async ({ context })
 
 /** Signed in as the owner, past the first steps. */
 async function enter(context: BrowserContext, base: string) {
-  const headers = { origin: new URL(base).origin };
+  // Each sign-in comes from its own address, as it would in real life. Split allows 60 a minute from one.
+  const headers = { origin: new URL(base).origin, 'x-forwarded-for': crypto.randomUUID() };
   expect((await context.request.post('/api/session', { headers, data: { test: { email: 'owner@example.com', name: 'Owner' }, device: 'test' } })).status()).toBe(200);
   expect((await context.request.patch('/api/me', { headers, data: { changeId: crypto.randomUUID(), setupDone: true } })).status()).toBe(200);
 }
