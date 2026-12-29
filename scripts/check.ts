@@ -2,6 +2,14 @@ import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
+/** The start of every failure and the end of the output, without colours, as GitHub wants it: one line. */
+const why = (out: string) => {
+  const plain = out.replace(/\x1b\[[0-9;]*m/g, '');
+  // A browser test starts with "1) ", a unit or server test with FAIL.
+  const each = plain.match(/^(?: +\d+\) | *FAIL |.*error TS)(?:.*\n?){1,14}/gm) ?? [];
+  return `${each.slice(0, 6).map(f => f.slice(0, 700)).join('\n')}\n...\n${plain.slice(-900)}`.replaceAll('%', '%25').replaceAll('\r', '').replaceAll('\n', '%0A');
+};
+
 /** npm run check: everything that must pass before a change is merged. Independent parts run together. */
 const run = (name: string, args: string[]) => new Promise<boolean>(done => {
   const t = Date.now();
@@ -12,6 +20,8 @@ const run = (name: string, args: string[]) => new Promise<boolean>(done => {
   p.on('exit', code => {
     console.log(`${code ? 'FAIL' : 'ok  '} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
     if (code) console.log(out);
+    // On GitHub, show the reason on the pull request too.
+    if (code && process.env.GITHUB_ACTIONS) console.log(`::error title=${name} failed::${why(out)}`);
     done(!code);
   });
 });

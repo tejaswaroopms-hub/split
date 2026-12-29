@@ -7,7 +7,8 @@ const unique = () => `u${Date.now()}${Math.floor(Math.random() * 1e6)}@example.c
 /** The owner lets an email in, straight through the API. */
 async function allow(page: Page, email: string) {
   const owner = await page.context().browser()!.newContext({ baseURL: test.info().project.use.baseURL });
-  const headers = { origin: test.info().project.use.baseURL! };
+  // Each sign-in comes from its own address, as it would in real life. Split allows 60 a minute from one.
+  const headers = { origin: test.info().project.use.baseURL!, 'x-forwarded-for': crypto.randomUUID() };
   expect((await owner.request.post('/api/session', { headers, data: { test: { email: 'owner@example.com', name: 'Owner' }, device: 'test' } })).ok()).toBe(true);
   expect((await owner.request.post('/api/access', { headers, data: { changeId: crypto.randomUUID(), email, status: 'allowed' } })).ok()).toBe(true);
   await owner.close();

@@ -8,7 +8,8 @@ import { config } from './config';
 const local = (path: string) => {
   const root = resolve(config.localFiles);
   const full = resolve(root, path);
-  if (!full.startsWith(root + sep)) throw new Error('bad path');
+  // \ and : mean something only on Windows. Refused everywhere, so the rule is the same on every system.
+  if (/[\\:]/.test(path) || !full.startsWith(root + sep)) throw new Error('bad path');
   return full;
 };
 const blob = () => import('@vercel/blob');

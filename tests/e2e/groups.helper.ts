@@ -19,7 +19,8 @@ async function open(browser: Browser, email: string, name: string, more: object 
     expect(r.ok(), `${method} ${path}: ${r.ok() ? '' : await r.text()}`).toBe(true);
     return r.json() as Promise<T>;
   };
-  const signIn = async () => expect((await context.request.post('/api/session', { headers: { origin: origin() }, data: { test: { email, name }, device: 'test' } })).ok()).toBe(true);
+  // Each sign-in comes from its own address, as it would in real life. Split allows 60 a minute from one.
+  const signIn = async () => expect((await context.request.post('/api/session', { headers: { origin: origin(), 'x-forwarded-for': newId() }, data: { test: { email, name }, device: 'test' } })).status(), 'sign-in').toBe(200);
   return { context, ask, call, signIn };
 }
 
